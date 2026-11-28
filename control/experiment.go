@@ -147,6 +147,11 @@ type Experiment struct {
 	// square, TTL output). NewExperimentFromFlags fills it from the flags
 	// MarkerFlags registered; otherwise set it before Initialize.
 	MarkerConfig MarkerConfig
+	// ReportStopped makes End exit the process with ExitStopped (3) when the
+	// program never called Done: the run was stopped before the end (ESC,
+	// window close, Ctrl-C, SIGTERM), so a launcher can tell it from a run
+	// that went to the end, which exits with 0. Off by default. See stopped.go.
+	ReportStopped bool
 	// Marker marks onsets for a recording: Arm(code) before a flip, Fire(code)
 	// for an event with no flip. Never nil after Initialize — a marker that
 	// does nothing when no photodiode or TTL was configured. See marker.go.
@@ -166,6 +171,8 @@ type Experiment struct {
 	endOnce  sync.Once    // guards finalizeData so the footer is written exactly once
 	endDone  atomic.Bool  // End has run to completion; the signal handler then stands down
 	crashed  bool         // set by platformHandleCrash (js) on an unrecovered panic; suppresses the partial-data download
+	done     atomic.Bool  // set by Done: the run went to the end (see stopped.go)
+	fatal    bool         // End was called by Fatal, which exits with its own code
 }
 
 // finalizeData writes the end-time footer and flushes the data file exactly
@@ -1393,7 +1400,7 @@ func (e *Experiment) Initialize() error {
 		if err := e.Marker.Close(); err != nil {
 			log.Printf("onset marker: %v", err)
 		}
-		os.Exit(0)
+		os.Exit(e.stoppedExitCode())
 	}()
 
 	return nil
@@ -1728,13 +1735,26 @@ func (e *Experiment) OpenMicrophone(spec *sdl.AudioSpec) error {
 // the panic as "[recovered]" and prints the frames of the re-panic instead —
 // which is the same trade Run's recover has always made.
 func (e *Experiment) End() {
+	repanic := false
 	if r := recover(); r != nil {
 		if _, ok := r.(exitPanic); !ok && !e.platformHandleCrash(r) {
 			// Not our sentinel, and no browser error overlay took charge of it:
 			// let the real crash propagate, but only after cleanup has run.
+			repanic = true
 			defer panic(r)
 		}
 	}
+	// Registered after the re-panic, so it runs first, once the cleanup below
+	// is done: with ReportStopped, a run that never reached Done exits with
+	// ExitStopped. Not on a crash (the panic exits with 2 and its message) nor
+	// from Fatal (log.Fatalf exits with 1 and its message).
+	defer func() {
+		if !repanic && !e.fatal {
+			if code := e.stoppedExitCode(); code != 0 {
+				osExit(code)
+			}
+		}
+	}()
 	e.finalizeData()
 	if err := e.Marker.Close(); err != nil {
 		log.Printf("onset marker: %v", err)
@@ -1776,6 +1796,7 @@ func (e *Experiment) End() {
 // Use this instead of log.Fatalf anywhere after exp.Initialize() succeeds, to
 // ensure sdl.Quit() is called before the process exits.
 func (e *Experiment) Fatal(format string, args ...any) {
+	e.fatal = true
 	e.End()
 	log.Fatalf(format, args...)
 }

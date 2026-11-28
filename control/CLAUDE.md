@@ -42,6 +42,15 @@ non-numeric ID: hashing it would silently unbalance the design.
 
 `exp.Run` wraps the SDL event loop. User code panicked with `exitPanic` is recovered there; callers never see it directly. Return `control.EndLoop` (or `sdl.EndLoop`) to exit cleanly.
 
+**Exit code of a stopped run (stopped.go):** a complete run and an ESC both end
+with `EndLoop`, so both exit 0. With `exp.ReportStopped = true`, `End` exits
+with `ExitStopped` (3) unless the program called `exp.Done()`; the signal
+handler's last-resort exit uses the same code. Detection is deliberately *not*
+"was a quit seen": quits are noticed in dozens of places (apparatus waits,
+stimuli menus, streams, video), and an ESC on the closing "press any key"
+screen follows a complete run. `End` skips the exit on a re-raised crash and
+when called from `Fatal` (the `fatal` field), so those keep exit 2 and 1.
+
 ## Convenience methods
 
 - `exp.ShowFrames(stim, n)` — holds the stimulus for exactly `n` display frames, returning the first flip's timestamp (the onset). Redraws every frame; that is mandatory, not an optimisation (see `apparatus/CLAUDE.md`, "There is no 'wait for n VSYNCs' call").

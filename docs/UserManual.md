@@ -342,6 +342,37 @@ Check the presentation calls too (`if err := exp.Show(stim); err != nil { return
 if you have cleanup that must run on abort, or to catch rendering errors that are
 not a quit.
 
+### Telling a stopped run from a complete one (exit code 3)
+
+A run that went to the end and a run stopped with ESC both return
+`control.EndLoop` and, by default, both exit with 0. A program launched by a
+session menu or a scheduler can report the difference through its exit code:
+set `exp.ReportStopped = true`, and call `exp.Done()` once the last trial is
+recorded. `End` then exits with `control.ExitStopped` (3) if `Done` was never
+called: the run was stopped by ESC, a window close, Ctrl-C or SIGTERM, or the
+callback returned early.
+
+```go
+exp := control.NewExperimentFromFlags("My task", control.Black, control.White, 32)
+defer exp.End()
+exp.ReportStopped = true
+
+err := exp.Run(func() error {
+    // ... all the trials ...
+    exp.Done() // before the closing screen: an ESC there is not a stop
+    if err := exp.ShowEndMessage("Thank you!"); err != nil {
+        return err
+    }
+    return control.EndLoop
+})
+```
+
+Call `Done` before the closing screen, not after it: an ESC pressed on a
+"press any key" screen is a quit like any other. The library cannot work out on
+its own that the data is complete; only the program knows. A crash still exits
+with 2 and `exp.Fatal` with 1. The data file is saved in every case. In the
+browser there is no exit code, and `ReportStopped` does nothing.
+
 ---
 
 ## 4. The Coordinate System
