@@ -58,6 +58,32 @@ when called from `Fatal` (the `fatal` field), so those keep exit 2 and 1.
 - `exp.DrawArea()` — the logical drawing space (`Screen.LogicalSize`, else `Screen.Width/Height`). Layout code wants this, not the window size.
 - `exp.HandleEvents()` — Returns `(lastKey, lastMouseButton, error)`. Prefer `PollEvents` for new code.
 
+## Event log (eventstream.go, eventstream_notjs.go)
+
+`Initialize` opens `<data file>-events.csv` after the marker is attached, and
+streams one row per event (`t_ns,kind,code,detail`, SDL clock) from a writer
+goroutine fed by a 65536-deep channel. A full channel drops the event and counts
+it rather than block the presenting thread. The CSV and the -info.txt are kept
+in memory until the end; this file is the record that survives a crash, and the
+one that holds what the program did not read.
+
+- **Flips:** `Screen.SetFlipHook`, called by `Update` right after
+  `Marker.afterFlip`. The row's code comes from `Marker.TakeNote`, which `Arm`
+  sets even on a do-nothing marker, so the log says which onsets the program
+  meant whether or not a square or TTL exists. The label comes from
+  `showOnce` (`stimulusLabel`) and `Blank`.
+- **Fires:** `Marker.SetFireHook`, on the caller's goroutine.
+- **Input:** an `sdl.AddEventWatch` callback, created once per process
+  (purego callbacks are never freed). It sees every event as SDL queues it,
+  before any `Clear` or `PollEvent`, and may run off the main thread: it calls
+  nothing in SDL (key names come from a Go table, not `SDL_GetKeyName`).
+- **Stopping:** `finalizeData` calls `stopEventLog`, which may run on the
+  signal handler's goroutine, so it only detaches the watch (atomic) and closes
+  the stream; the flip hook stays, a closed stream ignores it. `End` removes the
+  watch from SDL on the main thread, before `sdlQuit`.
+- **Browser:** no event log (`eventLogSupported` is false in
+  `eventstream_js.go`); `LogEvent` is then a no-op.
+
 ## Onset markers for recordings (marker.go)
 
 A photodiode square and TTL codes at the moments a paradigm marks. The square

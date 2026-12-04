@@ -2,6 +2,7 @@ package control
 
 import (
 	"errors"
+	"runtime"
 	"testing"
 
 	"github.com/Zyko0/go-sdl3/sdl"
@@ -20,6 +21,15 @@ func TestRunRecovery(t *testing.T) {
 	defer func() {
 		pollEvent, pumpEvents, hasEvent, getKeyboardState = oldPoll, oldPump, oldHas, oldKb
 	}()
+
+	// Run locks the goroutine to its OS thread and keeps it locked, as the
+	// main goroutine of a program needs. A test goroutine then exits locked,
+	// and the runtime destroys its thread. Once another test of the package
+	// has loaded the SDL library (purego), destroying a thread makes the next
+	// thread the runtime starts crash in fakecgo's threadentry (SIGSEGV, no Go
+	// trace). Unlocking leaves the thread to the runtime. A program never
+	// meets this: its main goroutine does not exit.
+	defer runtime.UnlockOSThread()
 
 	exp := &Experiment{}
 

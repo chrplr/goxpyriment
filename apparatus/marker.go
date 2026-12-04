@@ -181,6 +181,8 @@ type Marker struct {
 	// of which run on the thread that presents.
 	armed     bool
 	code      byte
+	note      byte // the code of the last Arm, kept for TakeNote even without a square or TTL output
+	noted     bool // Arm was called since the last TakeNote
 	left      int  // white frames still to present, this one included
 	white     bool // the square in the frame being presented is white
 	lastWhite bool // the last presented frame had a white square
@@ -202,6 +204,8 @@ type Marker struct {
 	closeErr  error
 
 	onsets, codes, fires, clears, writeErrs, overlaps, merged atomic.Uint64
+
+	fireHook atomic.Pointer[func(code byte, ns uint64, written bool)] // see SetFireHook
 }
 
 // NewMarker returns a Marker. When opts.Output is set it starts the goroutine
@@ -383,6 +387,13 @@ func (s *Screen) MarkerDistance(x, y float32) float32 {
 // Meant for checks and screenshots, not for drawing stimuli.
 func (s *Screen) SetPrePresentHook(f func() error) { s.prePresent = f }
 
+// SetFlipHook installs f to run inside Update right after every presented
+// frame, with the frame's onset timestamp (the value FlipTS returns), once the
+// marker's code has been written; nil removes it. It runs on the thread that
+// presents and must return at once: it is meant for logging (control's event
+// log uses it), not for drawing or waiting.
+func (s *Screen) SetFlipHook(f func(flipNS uint64)) { s.flipHook = f }
+
 // Arm makes the next flip an onset: the square is white on it and for
 // Frames-1 flips after, and code (when non-zero, and a TTL output is set) is
 // written right after it, then cleared TTLDuration later. Code 0 marks the
@@ -390,7 +401,11 @@ func (s *Screen) SetPrePresentHook(f func() error) { s.prePresent = f }
 //
 // Arm must be called on the thread that presents (inside exp.Run).
 func (m *Marker) Arm(code byte) {
-	if m == nil || (!m.photodiode && m.out == nil) {
+	if m == nil {
+		return
+	}
+	m.note, m.noted = code, true
+	if !m.photodiode && m.out == nil {
 		return
 	}
 	m.armed = true
@@ -403,14 +418,57 @@ func (m *Marker) Arm(code byte) {
 // with Play. A zero code or a Marker with no TTL output writes nothing and
 // returns 0. Safe on any goroutine.
 func (m *Marker) Fire(code byte) uint64 {
-	if m == nil || m.out == nil || code == 0 {
+	if m == nil || code == 0 {
+		return 0
+	}
+	if m.out == nil {
+		m.noteFire(code, markerClockNS(), false)
 		return 0
 	}
 	ts := markerClockNS()
-	if m.sendCode(code) {
+	written := m.sendCode(code)
+	if written {
 		m.fires.Add(1)
 	}
+	m.noteFire(code, ts, written)
 	return ts
+}
+
+// noteFire passes a Fire to the hook set by SetFireHook, if any.
+func (m *Marker) noteFire(code byte, ns uint64, written bool) {
+	if f := m.fireHook.Load(); f != nil {
+		(*f)(code, ns, written)
+	}
+}
+
+// SetFireHook installs f to be called after every Fire with a non-zero code:
+// with the code, the time taken just before the write (the value Fire
+// returns; the time of the call when there is no TTL output), and whether the
+// code was written. nil removes it. f runs on the goroutine that called Fire,
+// which may be any, so it must be safe for concurrent use and return at once:
+// it is meant for logging (control's event log uses it).
+func (m *Marker) SetFireHook(f func(code byte, ns uint64, written bool)) {
+	if m == nil {
+		return
+	}
+	if f == nil {
+		m.fireHook.Store(nil)
+		return
+	}
+	m.fireHook.Store(&f)
+}
+
+// TakeNote returns the code of the last Arm since the previous TakeNote, and
+// whether there was one, and forgets it. Arm records the code even on a Marker
+// with neither a square nor a TTL output, where it marks nothing, so that a
+// log can still say which onset the program meant. Call it on the thread that
+// presents, from a flip hook (see Screen.SetFlipHook).
+func (m *Marker) TakeNote() (code byte, ok bool) {
+	if m == nil || !m.noted {
+		return 0, false
+	}
+	code, m.noted = m.note, false
+	return code, true
 }
 
 // Busy reports whether the square still needs flips: the onset is armed, the

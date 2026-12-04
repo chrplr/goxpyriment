@@ -113,6 +113,7 @@ type Screen struct {
 
 	marker         *Marker      // onset marker drawn and fired by Update; nil when none (see SetMarker)
 	prePresent     func() error // see SetPrePresentHook
+	flipHook       func(uint64) // see SetFlipHook
 	screenshotPath string       // see ScreenshotNextFrame; "" when none is pending
 
 	vbl        vblank.Timer // kernel vblank clock, nil when none is available
@@ -605,6 +606,11 @@ func (s *Screen) Update() error {
 	// 4. The marker's code, right after the timestamp it marks.
 	if s.marker != nil {
 		s.marker.afterFlip(s.lastFlipNS)
+	}
+	// 4b. The flip hook (the experiment's event log), after the code: it
+	// only queues a record, but the code is the timing-critical part.
+	if s.flipHook != nil {
+		s.flipHook(s.lastFlipNS)
 	}
 	// 5. A screenshot is written last, so that it delays neither the stamp
 	// nor the code.

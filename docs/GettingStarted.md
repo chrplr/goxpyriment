@@ -149,11 +149,12 @@ func main() {
 
 
 `exp.Run()` handles the detection of the ESC keypress to interrupt the experiment.
-Two files are written to `~/goxpy_data/` (or to the folder named by the
-environment variable `GOXPY_DATA`, if set) automatically when the experiment ends:
+Three files are written to `~/goxpy_data/` (or to the folder named by the
+environment variable `GOXPY_DATA`, if set). The first two are written when the experiment ends:
 
 - `<expName>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>.csv` — pure CSV data rows, directly importable by Excel, R, or pandas.
 - `<expName>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>-info.txt` — session metadata (start/end time, hostname, OS, framework version, display and audio configuration, participant info).
+- `<expName>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>-events.csv` — the event log, written while the session runs: one row (`t_ns,kind,code,detail`) per frame presented, TTL code, and key or button press and release, each with its time on the SDL clock, whether or not the program read it. It survives a crash. `-event-log=false` turns it off; desktop only.
 
 ---
 

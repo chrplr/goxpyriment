@@ -235,6 +235,7 @@ and the constants `EVENT_QUIT`, `EVENT_KEY_DOWN`, `EVENT_KEY_UP`, `EVENT_TEXT_IN
 | `exp.Subject` | `control.Subject` (= `results.Subject`) — participant ID of letters and digits; `.Seed()`, `.Number()`, `.Label()`. |
 | `exp.SubjectNumber() int` | The subject ID as a number, for counterbalancing by subject. A non-numeric ID such as `AB12` stops the program with an error. |
 | `exp.AddExperimentInfo(text string)` | Record a line of free-form session metadata as an `e <text>` comment in the `-info.txt` (held until `Initialize` if called before it). |
+| `exp.LogEvent(kind string, tNS uint64, code int, detail string)` | Add a row to the session's event log (`-events.csv`): `tNS` on the SDL clock (0 = now), `code` < 0 for none. Safe on any goroutine; a no-op without an event log. For what the log cannot see by itself, e.g. the origin of the program's own time columns: `exp.LogEvent("t0", t0NS, -1, "")`. |
 | `exp.Design` | `*design.Experiment` — full design object |
 | `exp.Info` | `map[string]string` — values from `GetParticipantInfo`; set before `Initialize()` to persist them automatically to the `-info.txt` file |
 | `exp.CursorVisible` | `bool` — whether the mouse pointer is shown over the experiment window. Defaults to `false`: `Initialize()` hides the cursor. Set it to `true` before `Initialize()` (or call `ShowCursor()` after) for mouse-driven paradigms. |
@@ -1127,12 +1128,13 @@ exp.Data.WriteParticipantInfo(info)           // append --PARTICIPANT INFO block
 exp.Data.WriteEndTime()                       // append end time + duration to the info file
 ```
 
-Two files are written for each session to the results folder — `~/goxpy_data/` by default, or the folder named by `GOXPY_DATA`, the setup dialog, or `exp.SetOutputDirectory`:
+Three files are written for each session to the results folder — `~/goxpy_data/` by default, or the folder named by `GOXPY_DATA`, the setup dialog, or `exp.SetOutputDirectory`:
 
 | File | Contents |
 |------|----------|
-| `<expname>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>.csv` | Pure CSV data rows — directly importable by Excel, R, or pandas |
-| `<expname>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>-info.txt` | `#`-prefixed metadata: start/end time, hostname, OS, framework version, display and audio configuration, participant info |
+| `<expname>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>.csv` | Pure CSV data rows — directly importable by Excel, R, or pandas. Written when the session ends |
+| `<expname>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>-info.txt` | `#`-prefixed metadata: start/end time, hostname, OS, framework version, display and audio configuration, participant info. Written when the session ends |
+| `<expname>_sub-<ID>_date-<YYYYMMDD>-<HHMMSS>-events.csv` | The event log, written row by row while the session runs, so it survives a crash. Columns `t_ns,kind,code,detail`; `t_ns` is the SDL clock (`TicksNS`), the clock of `ShowTS` and of response timestamps. Kinds: `flip` (every frame presented; `code` = the `Marker.Arm` code that marked it, empty if unmarked; `detail` = what `Show`/`ShowTS` presented, e.g. `text: …`, `picture: f.png`, `FixCross`, or `blank`), `fire` (`Marker.Fire`), `key_down`/`key_up` (key name, `repeat`), `pad_down`/`pad_up`, `joy_down`/`joy_up`, `mouse_down`/`mouse_up`, `focus_lost`/`focus_gained`, `quit`, and the kinds a program adds with `exp.LogEvent`. Input events are taken by an SDL event watch as they enter the queue, so presses that `Keyboard.Clear` flushes or a response wait skips are logged too. `-event-log=false` (or `exp.NoEventLog = true` before `Initialize`) turns it off; there is none in the browser build |
 
 ---
 

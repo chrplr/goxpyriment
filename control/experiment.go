@@ -156,6 +156,14 @@ type Experiment struct {
 	// for an event with no flip. Never nil after Initialize — a marker that
 	// does nothing when no photodiode or TTL was configured. See marker.go.
 	Marker *apparatus.Marker
+	// NoEventLog turns off the event log, the <data file>-events.csv that
+	// Initialize opens next to the data file and that records every frame
+	// presented, TTL code and key or button event of the session as it
+	// happens (see eventstream.go). NewExperimentFromFlags sets it from
+	// -event-log=false; otherwise set it before Initialize.
+	NoEventLog bool
+
+	events *eventStream // the event log; nil when there is none
 
 	sdlLoader interface{ Unload() }
 	imgLoader interface{ Unload() }
@@ -189,6 +197,9 @@ func (e *Experiment) finalizeData() {
 				return
 			}
 			if line := e.markerStatsLine(); line != "" {
+				e.writeExperimentInfo(line)
+			}
+			if line := e.stopEventLog(); line != "" {
 				e.writeExperimentInfo(line)
 			}
 			e.Data.WriteEndTime()
@@ -342,6 +353,8 @@ func NewExperimentFromFlags(name string, bg, fg sdl.Color, fontSize float32, ext
 		"Shift everything drawn by this many screen pixels up (negative = down)")
 	magnification := flag.Float64("magnification", 1,
 		"Scale everything drawn about the centre of the screen by this factor (> 0), before -center-shift-x/-y")
+	eventLog := flag.Bool(EventLogFlagName, true,
+		"Write the event log, <data file>-events.csv: every frame presented, TTL code and key or button event, with its SDL time, as it happens; =false: none")
 	flag.String(config.FlagName, defaultConfigFile,
 		"TOML file setting the defaults of these flags: keys are flag names, a [table] named after the program overrides the top-level keys; the command line wins")
 	// In the browser (GOOS=js) there is no command line: synthesize os.Args
@@ -469,6 +482,7 @@ func NewExperimentFromFlags(name string, bg, fg sdl.Color, fontSize float32, ext
 	exp.ScreenNumber = screenNumber
 	exp.CenterShiftX, exp.CenterShiftY = float32(*shiftX), float32(*shiftY)
 	exp.Magnification = float32(*magnification)
+	exp.NoEventLog = !*eventLog
 	// The flags now only choose what Initialize asks for; the request itself is
 	// made there, so both constructors take the same path.
 	if *noRealtime {
@@ -561,6 +575,9 @@ func (e *Experiment) presentNoFlip(v stimuli.VisualStimulus) error {
 func (e *Experiment) showOnce(v stimuli.VisualStimulus) (uint64, error) {
 	if err := e.presentNoFlip(v); err != nil {
 		return 0, fmt.Errorf("control.Experiment.ShowTS: %w", err)
+	}
+	if e.events != nil {
+		e.labelNextFlip(stimulusLabel(v))
 	}
 	ts, err := e.Screen.FlipTS()
 	if err != nil {
@@ -1039,6 +1056,7 @@ func (e *Experiment) Blank(ms int) error {
 	if err := e.Screen.Clear(); err != nil {
 		return fmt.Errorf("control.Experiment.Blank: %w", err)
 	}
+	e.labelNextFlip("blank")
 	onset, err := e.Screen.FlipTS()
 	if err != nil {
 		return fmt.Errorf("control.Experiment.Blank: %w", err)
@@ -1372,6 +1390,13 @@ func (e *Experiment) Initialize() error {
 		return err
 	}
 	markerAttached = true
+
+	// The event log needs the data file's name, the screen and the marker.
+	// Failing to open it does not stop the session, but says so in the -info.txt.
+	if err := e.startEventLog(); err != nil {
+		log.Printf("WARNING: no event log: %v", err)
+		e.AddExperimentInfo(fmt.Sprintf("event log: none (%v)", err))
+	}
 
 	// Handle Ctrl-C and SIGTERM: set quit flag so pumpFrame exits Run() cleanly
 	// on the main goroutine, where the deferred End saves the data. Never call
@@ -1778,6 +1803,7 @@ func (e *Experiment) End() {
 	if e.Microphone != nil {
 		e.Microphone.Close()
 	}
+	removeInputWatch()
 	ttfQuit()
 	sdlQuit()
 	if e.ttfLoader != nil {
