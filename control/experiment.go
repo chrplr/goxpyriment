@@ -573,10 +573,17 @@ func (e *Experiment) presentNoFlip(v stimuli.VisualStimulus) error {
 
 // showOnce is one clear + draw + flip: ShowTS without the marker hold.
 func (e *Experiment) showOnce(v stimuli.VisualStimulus) (uint64, error) {
+	return e.showFrame(v, true)
+}
+
+// showFrame is showOnce; label says whether the flip's row in the event log
+// names v (the first frame of a presentation) or stays empty (the frames
+// that hold it).
+func (e *Experiment) showFrame(v stimuli.VisualStimulus, label bool) (uint64, error) {
 	if err := e.presentNoFlip(v); err != nil {
 		return 0, fmt.Errorf("control.Experiment.ShowTS: %w", err)
 	}
-	if e.events != nil {
+	if label && e.events != nil {
 		e.labelNextFlip(stimulusLabel(v))
 	}
 	ts, err := e.Screen.FlipTS()
@@ -610,8 +617,9 @@ func (e *Experiment) ShowFrames(v stimuli.VisualStimulus, n int) (uint64, error)
 	}
 	var onsetNS uint64
 	for i := 0; i < n; i++ {
-		// showOnce, not ShowTS: exactly n frames, marker or not.
-		ts, err := e.showOnce(v)
+		// showFrame, not ShowTS: exactly n frames, marker or not. The event
+		// log names v on the first frame only.
+		ts, err := e.showFrame(v, i == 0)
 		if err != nil {
 			return 0, fmt.Errorf("control.Experiment.ShowFrames: frame %d: %w", i, err)
 		}
@@ -640,6 +648,9 @@ func (e *Experiment) BlankFrames(n int) (uint64, error) {
 	for i := 0; i < n; i++ {
 		if err := e.Screen.Clear(); err != nil {
 			return 0, fmt.Errorf("control.Experiment.BlankFrames: frame %d: %w", i, err)
+		}
+		if i == 0 {
+			e.labelNextFlip("blank")
 		}
 		ts, err := e.Screen.FlipTS()
 		if err != nil {

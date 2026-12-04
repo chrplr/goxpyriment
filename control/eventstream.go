@@ -47,11 +47,20 @@ import (
 //     square only); empty when the flip was not marked. For a fire, the code.
 //     Empty for input events. The code the program asked for: whether it was
 //     written depends on the TTL output, which the -info.txt describes.
-//   - detail: for a flip, what Show/ShowTS presented ("text: ...", "picture:
-//     file.png", the stimulus type) on its first frame, "blank" for Blank;
+//   - detail: for a flip, what Show/ShowTS/ShowFrames presented ("text: ...",
+//     "picture: file.png", the stimulus type) on its first frame, "blank" for
+//     Blank and BlankFrames, or what the program named with LabelNextFlip;
 //     empty for the frames that follow. For keys, the key name ("a", "space",
 //     "kp_1") and "repeat" for an auto-repeat. For buttons, the button and
 //     the device.
+//
+// The rows are in the order the log received them, not sorted by t_ns. An
+// input event carries its own timestamp, taken when the system saw the press,
+// but SDL queues it — and the log sees it — only at the next event pump,
+// typically once per frame: its row can follow a flip that came up to a frame
+// after it. Sort by t_ns to read the session in time order. The resolution of
+// input timestamps is the platform's: 1 ms under Wayland, whose compositor
+// stamps events in ms.
 
 // EventLogFlagName is the name of the flag NewExperimentFromFlags registers to
 // turn the event log off (-event-log=false).
@@ -241,7 +250,21 @@ func (e *Experiment) EventLogPath() string {
 	return e.events.path
 }
 
-// labelNextFlip gives the next flip's row the label of v.
+// LabelNextFlip sets the detail of the next flip's row in the event log, for
+// a program that draws its frames itself (Screen.Clear, Draw, Screen.FlipTS)
+// rather than with Show, which labels its flips on its own. Call it before
+// the flip, on the thread that presents, when what is drawn changes: the
+// onset of a cue ("arrow_left") and its end ("fixation"), so that the frames
+// that only hold a picture stay unlabelled. A later call before the same flip
+// replaces the label. A no-op without an event log.
+func (e *Experiment) LabelNextFlip(label string) {
+	if e == nil {
+		return
+	}
+	e.labelNextFlip(label)
+}
+
+// labelNextFlip gives the next flip's row the label.
 func (e *Experiment) labelNextFlip(label string) {
 	if e.events != nil {
 		e.events.setLabel(label)

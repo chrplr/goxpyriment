@@ -71,7 +71,13 @@ one that holds what the program did not read.
   `Marker.afterFlip`. The row's code comes from `Marker.TakeNote`, which `Arm`
   sets even on a do-nothing marker, so the log says which onsets the program
   meant whether or not a square or TTL exists. The label comes from
-  `showOnce` (`stimulusLabel`) and `Blank`.
+  `showFrame` (`stimulusLabel`, first frame of Show/ShowTS/ShowFrames only),
+  `Blank`/`BlankFrames`, or the program's `LabelNextFlip`, for frame loops
+  that bypass Show.
+- **Row order is arrival order.** An input event's timestamp is its own, but
+  the watch sees it only when SDL queues it at the next pump (once a frame),
+  after flips that came later. Deliberately not sorted: sorting needs a
+  holding buffer, which a crash would lose.
 - **Fires:** `Marker.SetFireHook`, on the caller's goroutine.
 - **Input:** an `sdl.AddEventWatch` callback, created once per process
   (purego callbacks are never freed). It sees every event as SDL queues it,

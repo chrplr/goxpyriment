@@ -9,6 +9,7 @@ import (
 	"encoding/csv"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -202,4 +203,72 @@ func TestEventLogRecordsFlipsAndFires(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestEventLogLabels checks the labels of the flip rows: LabelNextFlip names
+// exactly the next flip of a program that draws its frames itself, and
+// ShowFrames and BlankFrames name their first frame only.
+func TestEventLogLabels(t *testing.T) {
+	initEventsSDL(t)
+	screen, err := apparatus.NewScreen("eventlog-labels", 320, 200, Black, false, 0)
+	if err != nil {
+		t.Skipf("no offscreen screen: %v", err)
+	}
+	defer screen.Destroy()
+	subj, _ := results.ParseSubject("1")
+	data, err := results.NewDataFile(t.TempDir(), subj, "eventlog-labels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &Experiment{Screen: screen, Data: data, Design: design.NewExperiment("eventlog-labels"),
+		Marker: apparatus.NewMarker(apparatus.MarkerOptions{})}
+	if err := e.startEventLog(); err != nil {
+		t.Fatal(err)
+	}
+	path := e.EventLogPath()
+
+	// A frame loop, as MEG-left-right draws its cues.
+	for i := range 3 {
+		if i == 0 {
+			e.LabelNextFlip("replaced")
+			e.LabelNextFlip("arrow_left")
+		}
+		if err := screen.Clear(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := screen.FlipTS(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.ShowFrames(stimuli.NewRectangle(0, 0, 50, 50, White), 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.BlankFrames(2); err != nil {
+		t.Fatal(err)
+	}
+	e.stopEventLog()
+
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rows[1:] {
+		if r[1] == "flip" {
+			got = append(got, r[3])
+		}
+	}
+	want := []string{"arrow_left", "", "", "Rectangle", "", "", "blank", ""}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("flip labels %q, want %q", got, want)
+	}
+	// Without an event log, LabelNextFlip does nothing.
+	(&Experiment{}).LabelNextFlip("x")
+	var nilExp *Experiment
+	nilExp.LabelNextFlip("x")
 }
