@@ -22,9 +22,21 @@
 // It emits wasm/exported_functions.json (a JSON array usable directly as
 // emcc -sEXPORTED_FUNCTIONS=@wasm/exported_functions.json) plus a summary.
 //
-// Symbols reached only through a binding function that panics
-// ("not implemented on js") are excluded, since those C symbols are typically
-// absent from an Emscripten SDL3 build.
+// Symbols reached only through a binding function that panics are excluded,
+// since those C symbols are typically absent from an Emscripten SDL3 build.
+// go-sdl3 has two kinds of such stubs, and the summary lists the calls that
+// reach each kind separately because the remedies differ:
+//
+//   - panic("not implemented on js"): the binding is not written yet. Fix it
+//     in the go-sdl3-wasm fork.
+//   - panic("not supported on js: <reason>"): SDL's web build has no backend
+//     for it (threads, SDL_GPU, processes...). No fork change can help;
+//     goxpyriment must avoid the call on js with a build-tag split.
+//
+// Calls are matched by bare method name, without the receiver type, so a Go
+// name that maps to several bindings counts as available as soon as one of
+// them is (e.g. CreateTexture covers both Renderer.CreateTexture and
+// GPUDevice.CreateTexture). A gap hidden behind such a name is not reported.
 //
 // Run from the repository root: go run ./cmd/gen-wasm-exports/
 package main
@@ -60,6 +72,7 @@ func main() {
 
 	// (1) i<Name> -> {C symbols}, and (2) Go name -> {i<Name>}, from go-sdl3.
 	symOf := map[string][]string{}   // iVar -> C symbols (non-stubbed only)
+	stubOf := map[string]stubKind{}  // iVar -> kind, for stubbed bindings only
 	iVarsOf := map[string][]string{} // exported Go func/method name -> iVars
 	for _, pkg := range []string{"sdl", "ttf", "img"} {
 		dir := filepath.Join(vendorSDL3, pkg)
@@ -74,7 +87,7 @@ func main() {
 			}
 			path := filepath.Join(dir, name)
 			if strings.HasSuffix(name, "_js.go") {
-				collectBindingSymbols(path, symOf)
+				collectBindingSymbols(path, symOf, stubOf)
 			} else {
 				collectPublicAPI(path, iVarsOf)
 			}
@@ -150,25 +163,34 @@ func main() {
 	// Intersect: symbols reachable from goxpyriment's used call names.
 	// A go-sdl3 name that goxpyriment uses but whose js binding is a stub (or is
 	// commented out) has an entry in iVarsOf but no resolved symbol — it will
-	// panic in the browser. Collect those as portability gaps.
+	// panic in the browser. Collect those as portability gaps, sorted by what
+	// the remedy is (see gapKind).
 	final := map[string]bool{}
 	for _, s := range mandatory {
 		final[s] = true
 	}
 	matched := 0
-	gaps := map[string]bool{}
+	gaps := map[string]stubKind{}
 	for name := range used {
 		if syms, ok := symbolsForName[name]; ok {
 			matched++
 			for _, s := range syms {
 				final[s] = true
 			}
-		} else if _, isAPI := iVarsOf[name]; isAPI {
-			gaps[name] = true
+		} else if iVars, isAPI := iVarsOf[name]; isAPI {
+			gaps[name] = gapKind(iVars, stubOf)
 		}
 	}
-	gapList := keys(gaps)
-	sort.Strings(gapList)
+	var unimplemented, unsupported []string
+	for name, kind := range gaps {
+		if kind == notSupported {
+			unsupported = append(unsupported, name)
+		} else {
+			unimplemented = append(unimplemented, name)
+		}
+	}
+	sort.Strings(unimplemented)
+	sort.Strings(unsupported)
 
 	symbols := keys(final)
 	sort.Strings(symbols)
@@ -186,20 +208,27 @@ func main() {
 		len(symbolsForName), matched, len(symbols), outputPath)
 	fmt.Fprintf(os.Stderr,
 		"gen-wasm-exports: %d source files skipped as not part of a js/wasm build\n", skipped)
-	if len(gapList) > 0 {
-		fmt.Fprintf(os.Stderr,
-			"gen-wasm-exports: %d go-sdl3 calls used by goxpyriment have stubbed js bindings (will panic in the browser):\n",
-			len(gapList))
-		for _, g := range gapList {
-			fmt.Fprintf(os.Stderr, "  %s\n", g)
-		}
+	// Both kinds panic in the browser; they differ in where the fix goes.
+	reportGaps(unimplemented,
+		"have js bindings not implemented yet (will panic in the browser; fix in the go-sdl3-wasm fork)")
+	reportGaps(unsupported,
+		"are not supported by SDL's web build (will panic in the browser; avoid them on js in goxpyriment)")
+}
+
+func reportGaps(names []string, what string) {
+	if len(names) == 0 {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "gen-wasm-exports: %d go-sdl3 calls used by goxpyriment %s:\n", len(names), what)
+	for _, n := range names {
+		fmt.Fprintf(os.Stderr, "  %s\n", n)
 	}
 }
 
 // collectBindingSymbols parses a *_js.go file and records, for each
-// `iName = func(...) {...}` binding, the C symbols it calls via Module.Call,
-// unless the binding is a "not implemented on js" stub.
-func collectBindingSymbols(path string, symOf map[string][]string) {
+// `iName = func(...) {...}` binding, the C symbols it calls via Module.Call;
+// for a stub it records the stub's kind instead.
+func collectBindingSymbols(path string, symOf map[string][]string, stubOf map[string]stubKind) {
 	f := parseFile(path)
 	if f == nil {
 		return
@@ -217,7 +246,8 @@ func collectBindingSymbols(path string, symOf map[string][]string) {
 		if !ok {
 			return true
 		}
-		if isStub(lit.Body) {
+		if k := stubKindOf(lit.Body); k != notStub {
+			stubOf[id.Name] = k
 			return true
 		}
 		for _, s := range moduleCallSymbols(lit.Body) {
@@ -291,22 +321,54 @@ func moduleCallSymbols(body *ast.BlockStmt) []string {
 	return out
 }
 
-// isStub reports whether a function body panics with "not implemented".
-func isStub(body *ast.BlockStmt) bool {
-	found := false
+// stubKind tells the two kinds of go-sdl3 js stubs apart. They call for
+// different fixes, so the summary reports them separately.
+type stubKind int
+
+const (
+	notStub stubKind = iota
+	// notImplemented: panic("not implemented on js"), or no js binding at all.
+	// The binding has to be written in the go-sdl3-wasm fork.
+	notImplemented
+	// notSupported: panic("not supported on js: <reason>"). SDL's web build has
+	// no backend for it, so goxpyriment must avoid the call on js.
+	notSupported
+)
+
+// stubKindOf reports whether a binding body panics as a js stub, and which kind.
+func stubKindOf(body *ast.BlockStmt) stubKind {
+	kind := notStub
 	ast.Inspect(body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
 		}
 		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "panic" && len(call.Args) == 1 {
-			if s, ok := stringLit(call.Args[0]); ok && strings.Contains(s, "not implemented") {
-				found = true
+			if s, ok := stringLit(call.Args[0]); ok {
+				switch {
+				case strings.Contains(s, "not supported on js"):
+					kind = notSupported
+				case strings.Contains(s, "not implemented"):
+					kind = notImplemented
+				}
 			}
 		}
 		return true
 	})
-	return found
+	return kind
+}
+
+// gapKind classifies a Go name none of whose bindings resolved to a symbol.
+// One unsupported binding settles it: writing the others would not help.
+// Anything else (not-implemented stubs, bindings missing or commented out) is
+// work for the fork.
+func gapKind(iVars []string, stubOf map[string]stubKind) stubKind {
+	for _, iv := range iVars {
+		if stubOf[iv] == notSupported {
+			return notSupported
+		}
+	}
+	return notImplemented
 }
 
 func isBindingVar(name string) bool {
