@@ -78,6 +78,13 @@ var launcherTmpl = template.Must(template.New("launcher").Parse(`<!DOCTYPE html>
      Emscripten's getBoundingClientRect pointer mapping, so clicks land in the
      wrong place. */
   body.running #canvas { transform: scale(var(--fit, 1)); }
+  /* On a touch device the Go side lays the canvas out itself, around its
+     response pad (apparatus/mobile_js.js), with inline styles. */
+  .touch-only { display: none; }
+  @media (pointer: coarse) {
+    .touch-only { display: list-item; }
+    .desktop-only { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -113,7 +120,10 @@ var launcherTmpl = template.Must(template.New("launcher").Parse(`<!DOCTYPE html>
       <code>.zip</code> file holding the <code>.csv</code> of results and the
       matching <code>-info.txt</code> of session metadata. If your browser asks
       where to save it, say yes — that archive is the whole session.</li>{{end}}
-    <li>Press <kbd>ESC</kbd> at any time to abort.</li>
+    <li class="desktop-only">Press <kbd>ESC</kbd> at any time to abort.</li>
+    <li class="touch-only">On a phone or tablet, answer with the buttons shown
+      beside the picture, and tap <strong>✕ Quit</strong> twice to abort.
+      Turning the phone sideways gives a bigger picture.</li>
   </ul>
 </div>
 
@@ -258,11 +268,23 @@ var launcherTmpl = template.Must(template.New("launcher").Parse(`<!DOCTYPE html>
     // Run on a fresh task, not inside this click handler: Go's wasm scheduler
     // can only park a blocked main goroutine when it is not nested in another
     // callback's stack.
-    setTimeout(() => go.run(goInstance){{if .Jatos}}.then(finishStudyRun){{end}}, 0);
+    const run = () => setTimeout(() => go.run(goInstance){{if .Jatos}}.then(finishStudyRun){{end}}, 0);
+    if (!touchDevice) { run(); return; }
+    // On a phone: fullscreen (Android; iPhone Safari refuses it for anything
+    // but video, and the promise just rejects) and keep the screen awake. Go
+    // sizes the canvas from the viewport, so it starts once fullscreen has
+    // settled; the click is the user gesture both requests need.
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+    const fs = document.documentElement.requestFullscreen;
+    (fs ? fs.call(document.documentElement).catch(() => {}) : Promise.resolve())
+      .then(() => new Promise((r) => setTimeout(r, 300)))
+      .then(run);
   });
 
+  const touchDevice = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+
   function fitCanvas() {
-    if (!document.body.classList.contains('running')) return;
+    if (!document.body.classList.contains('running') || touchDevice) return;
     const w = canvasElement.width || canvasElement.clientWidth;
     const h = canvasElement.height || canvasElement.clientHeight;
     if (!w || !h) return;

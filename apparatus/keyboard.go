@@ -102,6 +102,7 @@ func (k *Keyboard) Wait() (sdl.Keycode, error) {
 //   - On timeout, it returns keycode 0 and nil error.
 //   - On ESC or quit, it returns sdl.EndLoop.
 func (k *Keyboard) WaitKeys(keys []sdl.Keycode, timeoutMS int) (sdl.Keycode, error) {
+	ShowResponsePad(keys)
 	start := sdl.Ticks()
 
 	// Injected path: use the control-layer callback to avoid discarding
@@ -214,6 +215,7 @@ func (k *Keyboard) WaitKeysRT(keys []sdl.Keycode, timeoutMS int) (sdl.Keycode, i
 //
 // Use GetKeyEventsTS to retrieve all events that arrived, not just the first.
 func (k *Keyboard) GetKeyEventTS(keys []sdl.Keycode, timeoutMS int) (sdl.Keycode, uint64, error) {
+	ShowResponsePad(keys)
 	start := sdl.Ticks()
 
 	// Injected path: use the control-layer callback which carries the SDL3
@@ -281,6 +283,7 @@ const simultaneityWindowMS = 50
 // sdl.EndLoop with any events collected so far.
 
 func (k *Keyboard) GetKeyEventsTS(keys []sdl.Keycode, timeoutMS int) ([]InputEvent, error) {
+	ShowResponsePad(keys)
 	// Wait for the first matching key using the raw SDL event loop (not the
 	// injected callback, which would discard simultaneous events via PollEvents).
 	start := sdl.Ticks()
@@ -355,6 +358,9 @@ func (k *Keyboard) GetKeyEventsTS(keys []sdl.Keycode, timeoutMS int) ([]InputEve
 // empty (non-nil) slice if no matching key was pressed. Returns sdl.EndLoop
 // on ESC or window close, with any events collected up to that point.
 func (k *Keyboard) CollectKeyEventsTS(keys []sdl.Keycode, durationMS int) ([]InputEvent, error) {
+	if durationMS > 0 { // a zero-length drain is not a request for a response
+		ShowResponsePad(keys)
+	}
 	var all []InputEvent
 	start := sdl.Ticks()
 
@@ -398,10 +404,7 @@ func (k *Keyboard) CollectKeyEventsTS(keys []sdl.Keycode, durationMS int) ([]Inp
 // ShowTS/FlipTS: the participant may have already responded and the event
 // would be silently discarded before GetKeyEventTS can read it.
 func (k *Keyboard) Clear() {
-	var event sdl.Event
-	for sdl.PollEvent(&event) {
-		// Just drain the queue
-	}
+	DrainEvents()
 }
 
 // IsPressed reports whether the given key is physically held down at the

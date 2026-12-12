@@ -12,7 +12,8 @@ const (
 	DeviceKeyboard DeviceKind = iota
 	DeviceMouse
 	DeviceGamepad
-	DeviceTTL // TTL input device (MEGTTLBox, DLPIO8, etc.) — polled, not event-driven
+	DeviceTTL   // TTL input device (MEGTTLBox, DLPIO8, etc.) — polled, not event-driven
+	DeviceTouch // a tap on the screen (see Touch)
 )
 
 // InputEvent is a unified representation of a single input event from any

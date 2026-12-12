@@ -84,6 +84,38 @@ composite when the page yields, and the desktop busy-wait never
 yields, so its wait is a no-op on js. Measured: 60.00 Hz, SD ≈ 0.12 ms, no
 dropped frames (see `docs/WASM.md`).
 
+## Phones and tablets (browser)
+
+`touchpad*.go` + `mobile_js.js` (embedded, installed into the page once). On a
+touch device the js `NewScreen` sizes the canvas to the viewport's stimulus
+region with `WINDOW_HIGH_PIXEL_DENSITY` and letterboxes the requested size into
+it; the rest of the viewport is an HTML response pad. Rules that are easy to
+break:
+
+- **Every keyboard wait calls `ShowResponsePad(keys)` first** — that is how the
+  pad knows what to show. A new wait function must too.
+- **The pad is HTML and sends synthetic `KeyboardEvent`s to the canvas**; SDL
+  takes the scancode from `.code`. Do not redraw it in SDL: it must stay up
+  between flips without a present.
+- **Never resize the SDL window on rotation**: it clears the canvas mid-trial.
+  The page re-places it with a uniform CSS scale (pointer mapping survives,
+  `object-fit` would not).
+- **The page script never calls into Go** (no `js.FuncOf`), so nothing breaks
+  after the Go program exits.
+
+`Touch` (touch.go) returns taps in stimulus coordinates via
+`Screen.WindowToCenter`, which `MousePosition` also uses. See docs/WASM.md,
+"Phones and tablets".
+
+## Draining the event queue: use DrainEvents
+
+One `for sdl.PollEvent(&ev) {}` loop does **not** empty the queue. It stops at
+SDL's poll sentinel, and a sentinel left by an unfinished poll cycle
+(`PollEvents` stops after its first key) has every later event queued behind
+it. In the browser that made `ShowAndGetRT` return inter-trial presses with
+negative RTs on most trials. `DrainEvents` loops twice; `drain_test.go`
+reproduces the sentinel on the desktop library.
+
 ## Update always holds to the frame boundary
 
 `SDL_RenderPresent` cannot be trusted to block until the retrace. Under

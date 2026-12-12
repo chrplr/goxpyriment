@@ -366,9 +366,14 @@ itself is still worth un-stubbing in the fork, but nothing depends on it now.)
 
 **Known gaps:**
 
-- Fullscreen and multi-monitor are meaningless in a canvas; the js `NewScreen`
-  always opens 1024×768 (or the requested size). A "resize canvas to
-  viewport" option would be nicer for participants.
+- Fullscreen and multi-monitor are meaningless in a canvas. On a desktop
+  browser the js `NewScreen` opens 1024×768 (or the requested size); on a
+  phone or tablet the canvas fills the viewport (see
+  [Phones and tablets](#phones-and-tablets)).
+- `Keyboard.GetKeyEventsTS` and `CollectKeyEventsTS` read events with
+  `WaitEvent`/`WaitEventTimeout`, which are still js panic-stubs (below), so
+  they cannot be used in the browser yet. `GetKeyEventTS` and
+  `ShowAndGetRT` can.
 - Less-common APIs are still stubbed (gamepad/joystick enumeration, audio
   recording, `WaitEvent`/`WaitEventTimeout`, video playback). They panic with a
   clear console message when hit. (`SetRenderLogicalPresentation` used to be on
@@ -381,6 +386,137 @@ itself is still worth un-stubbing in the fork, but nothing depends on it now.)
   directly died in the browser inside the dialog at
   `Renderer.CurrentOutputSize`, a panic-stub, showing the participant a black
   page after they pressed Start.
+
+**Fixed since (2026-12-12): presses from before a trial were taken as its
+response.** In the browser, `ShowAndGetRT` routinely returned a key pressed
+during the inter-trial interval, with a negative RT: measured in headless
+Chrome on `parity_decision` with a key every 0.4 s, 10 of 10 trials came out
+between −1111 and −1977 ms. `Keyboard.Clear()` emptied the queue with one
+`SDL_PollEvent` loop, which stops at SDL's *poll sentinel*: `PollEvent` appends
+one when it pumps, and `Experiment.PollEvents` — which stops after its first
+key — leaves it queued. Every event that arrives later waits behind it, and in
+the browser every input event does, being pushed from a JS handler between
+polls. The drain stopped at the stale sentinel and the old press survived.
+`apparatus.DrainEvents` now drains twice (the second loop pumps a fresh
+sentinel behind everything queued) and replaces every drain loop; the same run
+then gave 10 of 10 RTs between 384 and 1191 ms. The mechanism is SDL's, not the
+browser's — `apparatus/drain_test.go` reproduces it on the desktop library
+with the offscreen driver — so a desktop run could lose a drain the same way,
+when an event is pumped (as `pumpFrame` does during `Wait`/`Blank`) behind a
+stale sentinel. That has not been reproduced with a physical keyboard.
+
+## Phones and tablets
+
+A browser build runs on a phone or tablet with no change to the experiment.
+What a phone needs and a desktop does not — a canvas that uses the screen,
+something to press, and a way out — is supplied by `apparatus/mobile_js.js`,
+a script the Go side installs into whatever page runs it (wasmsdl's default
+page, the generated launcher, a hand-written `web/index.html`, JATOS).
+
+**Layout.** On a touch device (`matchMedia('(pointer: coarse)')`) the canvas
+takes the stimulus region of the viewport at the device's full pixel density
+(`WINDOW_HIGH_PIXEL_DENSITY`: 1170×879 backing pixels for a 390×293 CSS box at
+devicePixelRatio 3), and the requested drawing space — 1024×768 unless the
+program asks otherwise — is letterboxed into it with `SetLogicalSize`. Drawing
+code written for 1024×768 runs unchanged, and its stimuli scale down with it:
+on a 390-px-wide portrait phone a 32-pt font is about 12 CSS px. Turning the
+phone sideways makes everything about a third larger, which the launcher page
+says. A desktop browser is unchanged (a 1024×768 canvas, no pad).
+
+**The response pad.** Beside the stimulus — below it in portrait, a column on
+each side in landscape — the page shows one button per key the experiment is
+waiting for. Every keyboard wait (`WaitKeys`, `GetKeyEventTS`, `ShowAndGetRT`,
+`ShowInstructions`, …) announces its key set through `ShowResponsePad`; a wait
+for any key shows a single **Continue** button that sends Space. Buttons are
+ordered as the keys sit on a keyboard (F left of J, ← left of →), so each hand's
+keys go to the matching thumb in landscape. A tap sends a `keydown`/`keyup`
+pair to the canvas, which SDL reads as an ordinary key press with its own
+timestamp, so every key path — waits, `IsPressed`, hand-written `PollEvent`
+loops — sees it with no change. **✕ Quit** sends ESC after a second tap within
+3 s.
+
+- The pad is HTML, not SDL drawing: it stays visible between flips, and a
+  change of key set needs no redraw of the stimulus.
+- A rotation re-places the canvas with a uniform CSS scale; the SDL window is
+  never resized, because resizing clears the canvas and would blank a stimulus
+  the participant is still answering.
+- `-touchpad auto|on|off` (or `?touchpad=` in the URL) overrides the
+  detection; `control.SetTouchpadDefault("off")` changes the default for a
+  program answered by tapping the stimulus itself (see below).
+- `exp.SetResponseLabels(map[Keycode]string{K_F: "even", K_J: "odd"})` names
+  the buttons by meaning; `exp.SetResponseKeys(...)` announces keys for an
+  event loop of the program's own, which the pad cannot see into (about a
+  third of the examples have one).
+- `exp.TouchInput()` is true when the session is answered on the pad, for
+  instructions that should say "tap" rather than "press".
+
+**Tapping the stimulus.** `exp.Touch.GetTapTS(timeout)` returns the next tap in
+stimulus coordinates (centre origin, +Y up) with its SDL timestamp, on the clock
+of `ShowTS`; on the desktop a left click counts as a tap.
+`apparatus.TouchResponseDevice` wraps it as a `ResponseDevice`, and the finger
+events are re-exported (`control.EVENT_FINGER_DOWN`, `TouchFingerEvent`) for
+drags and swipes. `examples/demo_touch` is the worked example. Verified in
+headless Chrome emulating a 390×844 phone: taps at the centre and at
+(+256, +192) of the drawing space were recorded at (1.3, −1.3) and
+(258.0, 191.0).
+
+**The launcher page** on a touch device requests fullscreen and a screen wake
+lock from the Start tap, and waits for fullscreen to settle before Go sizes the
+canvas. iPhone Safari refuses fullscreen for anything but video; the request
+just fails there.
+
+**What the data file records.** Three `e browser …` lines in the -info.txt give
+the touch detection and pad state, the viewport, devicePixelRatio, orientation
+and canvas size at start, and the user agent; a fourth, written at the end,
+summarises the input lag (next paragraph).
+
+**Input lag.** SDL stamps a browser input event when its JS handler runs, not
+when the browser received it (`event.timeStamp`), so every browser RT includes
+the wait between the two — measured in headless Chrome with input injected
+over the DevTools protocol at 23–31 ms for 3 taps on the canvas, and 0.4–3 ms
+on average over whole sessions. Real phones have not been measured, so the
+library measures it on every session (trusted key and pointer events) and
+writes `browser input lag (JS handler - event.timeStamp): n=…, mean …, max …`.
+Using `event.timeStamp` instead would need a change to SDL's Emscripten event
+handlers in the fork, for all input, not just the pad.
+
+**Testing on a phone.** `make wasm-NAME-serve`, then on an Android phone
+connected by USB, `adb reverse tcp:8080 tcp:8080` and open
+`http://localhost:8080/?s=1`: `localhost` is a secure context, so fullscreen,
+the wake lock and the cross-origin-isolated clock all work. An iPhone needs
+https — a published build, or a tunnel. Headlessly, the DevTools protocol's
+`Emulation.setDeviceMetricsOverride` (`mobile: true`),
+`Emulation.setTouchEmulationEnabled` and `Input.dispatchTouchEvent` drive a
+whole session by taps.
+
+**Not yet measured on a real device:** frame pacing, the input lag above, and
+any RT offset of a touchscreen against a keyboard (touch panels sample at
+60–240 Hz). Treat phone RTs as valid within a session and across conditions,
+not as comparable in absolute terms to desktop RTs, until they are.
+
+### Why not a native Android app
+
+Assessed 2026-12-12, not built. A native build would add offline use and
+lower audio latency (AAudio), but not better presentation timing: Android
+always composites through SurfaceFlinger, as a browser does. And it is not a
+small step from here:
+
+- **purego needs cgo on Android.** `purego/dlfcn_android.go` calls
+  `cgo.Dlopen`; compiling `GOOS=android GOARCH=arm64` with `CGO_ENABLED=0`
+  fails on it, and with cgo the build needs the Android NDK. goxpyriment is
+  otherwise cgo-free.
+- **go-sdl3's embedded SDL is the wrong binary.** `binsdl`'s
+  `binary_linux_arm64.go` is tagged `linux && arm64`, which `GOOS=android`
+  also satisfies, so it would embed a glibc SDL that Android (bionic) cannot
+  load. Android needs SDL's own Android build: `libSDL3.so` plus SDL's Java
+  `SDLActivity`, with the Go program as a `c-shared` library exporting
+  `SDL_main`.
+- **Packaging:** a Gradle project, APK signing and sideloading (or a store
+  listing) per experiment, and no iPhone at all.
+
+The browser build reaches Android and iPhone with no install. Revisit only for
+a study that must run offline or needs audio onsets tighter than the browser's
+~43 ms buffer.
 
 ## Audio in the browser
 

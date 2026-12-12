@@ -270,6 +270,13 @@ func (s *Screen) CenteredRect(pos sdl.FPoint, w, h float32) *sdl.FRect {
 // directly with stimulus positions.
 func (s *Screen) MousePosition() (float32, float32) {
 	_, wx, wy := sdl.GetMouseState()
+	return s.WindowToCenter(wx, wy)
+}
+
+// WindowToCenter converts a point in window coordinates (an SDL mouse or
+// finger position: top-left origin, Y down) into stimulus coordinates
+// (centre origin, +Y up), through the logical presentation.
+func (s *Screen) WindowToCenter(wx, wy float32) (float32, float32) {
 	// Convert from window-pixel space to logical renderer space.
 	lx, ly, err := s.Renderer.RenderCoordinatesFromWindow(wx, wy)
 	if err != nil {

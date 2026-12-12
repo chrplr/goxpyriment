@@ -45,9 +45,15 @@ func FullscreenPolicyInEffect() FullscreenPolicy { return FullscreenAuto }
 
 // NewScreen creates an SDL window and renderer for the WASM/browser target.
 //
-// fullscreen and displayIndex are ignored in WASM; the window is always
-// created as a 1024×768 windowed canvas (or the requested width×height).
-// When width/height are 0, defaults of 1024×768 are used.
+// fullscreen and displayIndex are ignored in WASM. The drawing space is the
+// requested width×height (1024×768 when they are 0).
+//
+// On a desktop browser the canvas has exactly that size. On a phone or tablet
+// (or with SetTouchMode(TouchOn)) the canvas instead fills the stimulus region
+// of the viewport at the device's full pixel density, and the drawing space is
+// letterboxed into it with SetLogicalSize, so drawing code written for
+// 1024×768 runs unchanged. The rest of the viewport holds the response pad
+// (see ShowResponsePad).
 func NewScreen(title string, width, height int, bgColor sdl.Color, fullscreen bool, displayIndex int) (*Screen, error) {
 	if width == 0 {
 		width = 1024
@@ -56,17 +62,25 @@ func NewScreen(title string, width, height int, bgColor sdl.Color, fullscreen bo
 		height = 768
 	}
 
-	window, renderer, err := sdl.CreateWindowAndRenderer(title, width, height, 0)
+	winW, winH := width, height
+	var flags sdl.WindowFlags
+	cssW, cssH, fit := browserLayout(width, height)
+	if fit {
+		winW, winH = cssW, cssH
+		flags |= sdl.WINDOW_HIGH_PIXEL_DENSITY
+	}
+
+	window, renderer, err := sdl.CreateWindowAndRenderer(title, winW, winH, flags)
 	if err != nil {
 		return nil, fmt.Errorf("apparatus.NewScreen: creating window and renderer: %w", err)
 	}
 
 	logW, logH, _ := window.Size()
 	if logW <= 0 {
-		logW = int32(width)
+		logW = int32(winW)
 	}
 	if logH <= 0 {
-		logH = int32(height)
+		logH = int32(winH)
 	}
 
 	s := &Screen{
@@ -76,6 +90,12 @@ func NewScreen(title string, width, height int, bgColor sdl.Color, fullscreen bo
 		Width:       int(logW),
 		Height:      int(logH),
 		LogicalSize: &sdl.FPoint{X: float32(logW), Y: float32(logH)},
+	}
+	if fit {
+		canvasPlaced(logW, logH)
+		if err := s.SetLogicalSize(int32(width), int32(height)); err != nil {
+			return nil, fmt.Errorf("apparatus.NewScreen: drawing space %dx%d: %w", width, height, err)
+		}
 	}
 
 	return s, nil

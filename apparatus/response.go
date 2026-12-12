@@ -90,9 +90,27 @@ func waitSDLResponse(ctx context.Context, source DeviceKind, poll func(sliceMS i
 
 // drainSDLEvents discards every pending SDL event. Shared by the mouse and
 // gamepad DrainResponses implementations.
-func drainSDLEvents() {
+func drainSDLEvents() { DrainEvents() }
+
+// DrainEvents empties the SDL event queue, so that input from before a trial
+// is not taken as its response.
+//
+// One PollEvent loop is not enough. SDL_PollEvent appends a "poll sentinel"
+// when it pumps, and returns false when it reaches it; a poll cycle that
+// stopped early (Experiment.PollEvents stops after its first key) leaves its
+// sentinel queued, and every event that arrives after it waits behind it — in
+// the browser every input event, pushed from a JS handler between polls; on
+// the desktop any event pumped while the sentinel waits (pumpFrame pumps
+// during Wait, Blank and ShowTimed). A single loop then stops at that stale
+// sentinel and leaves those events queued, so ShowAndGetRT returned a key
+// pressed during the inter-trial interval as the response, with a negative
+// RT. The second loop pumps and appends a fresh sentinel behind everything
+// already queued, and drains up to it. See drain_test.go.
+func DrainEvents() {
 	var event sdl.Event
-	for sdl.PollEvent(&event) {
+	for pass := 0; pass < 2; pass++ {
+		for sdl.PollEvent(&event) {
+		}
 	}
 }
 

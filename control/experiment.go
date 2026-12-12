@@ -45,7 +45,14 @@ type EventState struct {
 	LastKeyUpTimestamp         uint64 // SDL3 event timestamp in nanoseconds for KEY_UP
 	LastMouseButtonUp          uint32
 	LastMouseButtonUpTimestamp uint64 // SDL3 event timestamp in nanoseconds for MOUSE_BUTTON_UP
-	QuitRequested              bool
+	// The first tap of the cycle: a finger touching the screen, or a left
+	// click that SDL did not synthesise from a finger. LastTapX/Y are window
+	// coordinates (Screen.WindowToCenter converts them). Read by exp.Touch.
+	TapSeen          bool
+	LastTapX         float32
+	LastTapY         float32
+	LastTapTimestamp uint64 // SDL3 event timestamp in nanoseconds
+	QuitRequested    bool
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +88,7 @@ type Experiment struct {
 	Screen          *apparatus.Screen
 	Keyboard        *apparatus.Keyboard
 	Mouse           *apparatus.Mouse
+	Touch           *apparatus.Touch // taps on the screen, in stimulus coordinates
 	Data            *results.DataFile
 	Subject         results.Subject // participant ID: letters and digits (see results.ParseSubject)
 	BackgroundColor sdl.Color
@@ -200,6 +208,9 @@ func (e *Experiment) finalizeData() {
 				e.writeExperimentInfo(line)
 			}
 			if line := e.stopEventLog(); line != "" {
+				e.writeExperimentInfo(line)
+			}
+			if line := apparatus.InputLagInfo(); line != "" {
 				e.writeExperimentInfo(line)
 			}
 			e.Data.WriteEndTime()
@@ -355,6 +366,8 @@ func NewExperimentFromFlags(name string, bg, fg sdl.Color, fontSize float32, ext
 		"Scale everything drawn about the centre of the screen by this factor (> 0), before -center-shift-x/-y")
 	eventLog := flag.Bool(EventLogFlagName, true,
 		"Write the event log, <data file>-events.csv: every frame presented, TTL code and key or button event, with its SDL time, as it happens; =false: none")
+	touchpad := flag.String("touchpad", touchpadDefault,
+		"Browser only: on-screen response buttons beside the stimulus, for phones and tablets: auto (on a touch device) | on | off")
 	flag.String(config.FlagName, defaultConfigFile,
 		"TOML file setting the defaults of these flags: keys are flag names, a [table] named after the program overrides the top-level keys; the command line wins")
 	// In the browser (GOOS=js) there is no command line: synthesize os.Args
@@ -390,6 +403,11 @@ func NewExperimentFromFlags(name string, bg, fg sdl.Color, fontSize float32, ext
 	if !(*magnification > 0) {
 		log.Fatalf("-magnification: %v is not a positive number", *magnification)
 	}
+	touchMode, touchErr := apparatus.ParseTouchMode(*touchpad)
+	if touchErr != nil {
+		log.Fatalf("-touchpad: %v", touchErr)
+	}
+	apparatus.SetTouchMode(touchMode)
 	resW, resH, resErr := ParseResolution(*resolution)
 	if resErr != nil {
 		log.Fatalf("-resolution: %v", resErr)
@@ -1271,6 +1289,9 @@ func (e *Experiment) Initialize() error {
 		return fmt.Errorf("NewScreen: %w", err)
 	}
 	e.Screen = screen
+	for _, line := range apparatus.BrowserLayoutInfo() {
+		e.AddExperimentInfo(line)
+	}
 	if e.CenterShiftX != 0 || e.CenterShiftY != 0 || (e.Magnification != 0 && e.Magnification != 1) {
 		mag := e.Magnification
 		if mag == 0 {
@@ -1323,6 +1344,14 @@ func (e *Experiment) Initialize() error {
 		PollButtonUps: func() (uint32, uint64, bool) {
 			state := e.PollEvents(nil)
 			return state.LastMouseButtonUp, state.LastMouseButtonUpTimestamp, state.QuitRequested
+		},
+	}
+
+	e.Touch = &apparatus.Touch{
+		Screen: e.Screen,
+		PollTaps: func() (float32, float32, uint64, bool, bool) {
+			state := e.PollEvents(nil)
+			return state.LastTapX, state.LastTapY, state.LastTapTimestamp, state.TapSeen, state.QuitRequested
 		},
 	}
 
@@ -1485,6 +1514,8 @@ func (e *Experiment) PollEvents(handle func(ev sdl.Event) bool) EventState {
 	e.event.LastKeyUpTimestamp = 0
 	e.event.LastMouseButtonUp = 0
 	e.event.LastMouseButtonUpTimestamp = 0
+	e.event.TapSeen = false
+	e.event.LastTapX, e.event.LastTapY, e.event.LastTapTimestamp = 0, 0, 0
 
 	if e.quitFlag.Load() != 0 {
 		e.event.QuitRequested = true
@@ -1516,6 +1547,16 @@ func (e *Experiment) PollEvents(handle func(ev sdl.Event) bool) EventState {
 			me := ev.MouseButtonEvent()
 			e.event.LastMouseButton = uint32(me.Button)
 			e.event.LastMouseTimestamp = me.Timestamp
+			if uint32(me.Button) == uint32(sdl.BUTTON_LEFT) && me.Which != apparatus.TouchMouseID {
+				e.event.TapSeen = true
+				e.event.LastTapX, e.event.LastTapY, e.event.LastTapTimestamp = me.X, me.Y, me.Timestamp
+			}
+			filled = true
+		case sdl.EVENT_FINGER_DOWN:
+			fe := ev.TouchFingerEvent()
+			x, y := e.fingerToWindow(fe.X, fe.Y)
+			e.event.TapSeen = true
+			e.event.LastTapX, e.event.LastTapY, e.event.LastTapTimestamp = x, y, fe.Timestamp
 			filled = true
 		case sdl.EVENT_MOUSE_BUTTON_UP:
 			me := ev.MouseButtonEvent()
@@ -1802,6 +1843,7 @@ func (e *Experiment) End() {
 		font.Close()
 		delete(e.fittedFonts, size)
 	}
+	apparatus.RemoveResponsePad()
 	if e.Screen != nil {
 		e.Screen.Destroy()
 	}

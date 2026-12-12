@@ -71,9 +71,7 @@ func newMovingDot(cloudRadius, dotRadius, speedPxPerSec, dt float32) movingDot {
 // before the first frame so presses left over from the previous trial are not
 // reported as responses.
 func drainStaleEvents() {
-	var ev sdl.Event
-	for sdl.PollEvent(&ev) {
-	}
+	apparatus.DrainEvents()
 }
 
 // pollMotionEvents drains the SDL event queue once and reports the first
