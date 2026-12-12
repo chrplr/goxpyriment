@@ -41,7 +41,7 @@ The Go side talks to the Emscripten side through `go-sdl3`'s js bindings
 goxpyriment's `go.mod` pins the fork with a line of the form
 
 ```
-replace github.com/Zyko0/go-sdl3 => github.com/chrplr/go-sdl3-wasm v0.1.5
+replace github.com/Zyko0/go-sdl3 => github.com/chrplr/go-sdl3-wasm v0.1.6
 ```
 
 (the authoritative version is whatever `go.mod` at the repo root says — it is
@@ -62,7 +62,7 @@ When developing the fork itself, point the replace at the local clone instead
 then `GOWORK=off go mod vendor`), and restore a pinned GitHub version before
 committing: a released tag of the fork, or a pseudo-version
 (`git log -1 --format=%cd-%h --date=format:%Y%m%d%H%M%S` in the fork gives the
-timestamp/hash; the latest tag is now `v0.1.5`, so a commit after it takes the
+timestamp/hash; the latest tag is now `v0.1.6`, so a commit after it takes the
 form `v0.1.6-0.<timestamp>-<12-char-hash>`).
 
 ## Building and serving an example
