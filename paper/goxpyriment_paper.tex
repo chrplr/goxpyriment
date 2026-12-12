@@ -254,6 +254,25 @@ leaves behind every block completed until then. The researcher
 retrieves the same CSV and \texttt{-info.txt} files as from a lab
 session with JATOS's \emph{Export Results}.
 
+The browser build also runs on phones and tablets. On a touch-screen
+device the stimulus occupies the part of the screen set aside for it,
+at the device's full pixel resolution, while the program keeps drawing
+in the coordinates it asked for, which are scaled to fit. The rest of
+the screen becomes a response pad: whenever the program waits for
+keys, one large button appears for each key it accepts---below the
+stimulus in portrait orientation, and on either side of it in
+landscape, so that a two-choice task is answered with both
+thumbs---and a tap reaches the program as the corresponding key
+press. A keyboard experiment therefore runs on a phone without
+modification; the parity task of Listing~\ref{paritycode}, for
+instance, has been run to completion on an Android phone. Paradigms
+built around touch can instead read taps directly, in stimulus
+coordinates and with their timestamps. Whether the pad was used, the
+screen size and orientation, and the browser's delay in handing input
+events to the program are written to the session's
+\texttt{-info.txt}, so that touch sessions can be told apart from
+keyboard ones in the data.
+
 Two honest caveats. First, a browser cannot offer the display-stack
 guarantees of the native build: there is no hardware retrace clock,
 no real-time priority, and we have not validated pixel onset with a
@@ -684,7 +703,9 @@ own machine before trusting any number.
 \textbf{Browser onsets are unvalidated.} The browser build has been
 checked for timestamp resolution and frame pacing but not, so far,
 against a photodiode; until it is, it should be reserved for paradigms
-that tolerate browser-grade onset precision.
+that tolerate browser-grade onset precision. On phones and tablets,
+neither the frame timing nor the latency of touch responses has been
+measured yet.
 
 \textbf{Eye-tracker calibration.} On the EyeLink, calibration targets
 are drawn by the vendor library in its own window rather than by
