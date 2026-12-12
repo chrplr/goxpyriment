@@ -17,10 +17,10 @@ jobs:
       HAS_R2: ${{ secrets.R2_ACCESS_KEY_ID != '' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -31,25 +31,25 @@ jobs:
           KEEP_STAGE: "1"
 
       - name: Upload Windows zip artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-zip
           path: examples/installers/goxpyriment-examples-windows-x86_64.zip
 
       - name: Upload macOS arm64 zip artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-zip
           path: examples/installers/goxpyriment-examples-macos-arm64.zip
 
       - name: Upload Linux x86_64 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64
           path: examples/installers/goxpyriment-examples-linux-x86_64.tar.gz
 
       - name: Upload Linux arm64 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-arm64
           path: examples/installers/goxpyriment-examples-linux-arm64.tar.gz
@@ -105,10 +105,10 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
@@ -124,7 +124,7 @@ jobs:
             > SHA256SUMS
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Goxpyriment examples ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
