@@ -11,7 +11,7 @@ remaining tools (`gv-convert`, `gv-getinfo`, `share-NAME`, …).
 
 ## Build & run
 
-Go 1.25+. SDL3, SDL3_ttf and SDL3_image are bundled inside the binary (go-sdl3's `binsdl`/`binttf`/`binimg`, loaded via `dlopen` from a temp dir) — no system SDL install is needed.
+Go 1.26.5+ (the go-sdl3-wasm fork requires it since v0.1.5). SDL3, SDL3_ttf and SDL3_image are bundled inside the binary (go-sdl3's `binsdl`/`binttf`/`binimg`, loaded via `dlopen` from a temp dir) — no system SDL install is needed.
 
 ```bash
 # From the repo root (go.work resolves the workspace). Name the package, not

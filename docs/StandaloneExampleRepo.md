@@ -158,7 +158,7 @@ work (copy Rush-Hour's file and change nothing but the repo name in comments):
 
 > **Gotcha — branch ref, not pinned commit.** `pages.yml` tracks the fork's
 > *branch HEAD*, whereas goxpyriment's own `go.mod` pins a specific fork
-> version (a released tag today, `v0.1.2`; a pseudo-version between tags). A fix that lives only in goxpyriment's vendored copy (or an
+> version (a released tag today, `v0.1.5`; a pseudo-version between tags). A fix that lives only in goxpyriment's vendored copy (or an
 > uncommitted fork edit) will **not** reach your repo's browser build until it is
 > committed and pushed to `wasm-render-fixes`. This is the trap that broke
 > Rush-Hour's first deploy.
