@@ -146,9 +146,16 @@
       var cells = Array.prototype.filter.call(root.querySelectorAll("td"),
         function (td) { return td.textContent.trim() !== ""; });
 
+      // The card's action links ("▶ Run in browser", "</> Source code"),
+      // recognised by their leading symbol (cmd/gen-gallery writes them).
+      function isAction(n) {
+        return n.nodeType === 1 && n.tagName === "A" &&
+          (n.textContent.indexOf("▶") === 0 || n.textContent.indexOf("</>") === 0);
+      }
+
       // Wrap each card's description (the loose text between the bold title
-      // and the reference / Run link) in a span so CSS can clamp it to a few
-      // lines; a click toggles the full text, which is also the tooltip.
+      // and the reference / action links) in a span so CSS can clamp it to a
+      // few lines; a click toggles the full text, which is also the tooltip.
       cells.forEach(function (td) {
         var title = td.querySelector(":scope > strong");
         if (!title) return;
@@ -160,13 +167,12 @@
         var ref = ems.length ? ems[ems.length - 1] : null;
         for (var m = ref && ref.nextSibling; ref && m; m = m.nextSibling) {
           if (m.nodeType === 3 ? m.textContent.trim() !== "" :
-              !(m.tagName === "BR" || (m.tagName === "A" && m.textContent.indexOf("▶") === 0))) ref = null;
+              !(m.tagName === "BR" || isAction(m))) ref = null;
         }
         var n = title.nextSibling;
         while (n) {
           var next = n.nextSibling;
-          if (n.nodeType === 1 && (n === ref ||
-              (n.tagName === "A" && n.textContent.indexOf("▶") === 0))) break;
+          if (n === ref || isAction(n)) break;
           if (!(n.nodeType === 1 && n.tagName === "BR")) desc.appendChild(n);
           n = next;
         }
@@ -175,6 +181,16 @@
         title.after(desc);
         desc.addEventListener("click", function () { desc.classList.toggle("gx-desc--open"); });
         if (ref) ref.title = ref.textContent.trim();
+      });
+      // Then gather the action links into one row that CSS pins to the bottom
+      // of the card.
+      cells.forEach(function (td) {
+        var acts = Array.prototype.filter.call(td.children, isAction);
+        if (!acts.length) return;
+        var row = document.createElement("div");
+        row.className = "gx-actions";
+        acts.forEach(function (a) { row.appendChild(a); });
+        td.appendChild(row);
       });
       function apply() {
         var q = input.value.trim().toLowerCase();

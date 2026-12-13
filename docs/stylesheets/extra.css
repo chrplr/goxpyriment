@@ -348,7 +348,7 @@
   position: relative;
   text-align: left !important; /* generated cells are center-aligned inline */
   vertical-align: top;
-  padding: 1rem 1.1rem 3.2rem; /* room for the pinned "Run in browser" button */
+  padding: 1rem 1.1rem;
   font-size: .72rem;
   line-height: 1.55;
   color: var(--md-default-fg-color--light);
@@ -394,28 +394,36 @@
   color: var(--md-default-fg-color--light);
   font-size: .66rem;
 }
-/* "▶ Run in browser" link → small button pinned to the card bottom */
-.gx-gallery table td > a {
-  position: absolute;
-  left: 1.1rem;
-  bottom: .9rem;
+/* "▶ Run in browser" and "</> Source code": a row of small buttons at the
+   card bottom. The page script (overrides/main.html) gathers the links into
+   .gx-actions; the card is a flex column, so margin-top:auto pins the row and
+   it wraps on a narrow card instead of overlapping. */
+.gx-gallery table td:not(:empty):not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.gx-gallery .gx-actions {
+  margin-top: auto;
+  padding-top: .8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.gx-gallery .gx-actions a {
   padding: .2rem .75rem;
   border-radius: 999px;
   border: 1px solid var(--gx-blue);
   color: var(--gx-blue);
   font-weight: 600;
   font-size: .68rem;
+  white-space: nowrap;
 }
-.gx-gallery table td > a:hover {
+.gx-gallery .gx-actions a:hover {
   background: var(--gx-blue);
   color: #fff;
 }
-[data-md-color-scheme="slate"] .gx-gallery table td > a:hover {
+[data-md-color-scheme="slate"] .gx-gallery .gx-actions a:hover {
   color: #0d1420;
-}
-/* Cards without a Run button don't need the bottom padding. */
-.gx-gallery table td:not(:has(> a)) {
-  padding-bottom: 1rem;
 }
 
 /* Filter box */
@@ -511,8 +519,8 @@
   text-overflow: ellipsis;
   box-sizing: border-box;
 }
-/* Same height whether the title takes one line or two (Run button is pinned
-   to the bottom, so shorter cards just gain a little air above it). */
+/* Same height whether the title takes one line or two (the buttons sit at
+   the bottom, so shorter cards just gain a little air above them). */
 .gx-gallery table td {
   min-height: 13.25rem;
 }
