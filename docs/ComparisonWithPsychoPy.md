@@ -1,7 +1,7 @@
 ---
 title: goxpyriment compared with PsychoPy
 author: Claude Opus and Christophe Pallier
-date: 2026-07-21
+date: 2026-12-13
 ---
 
 # goxpyriment compared with PsychoPy
@@ -57,12 +57,12 @@ listed below — and most of the advantages.
 | Unit conversion | `psychopy.monitors`, `deg`/`cm`/`norm` units | `units` package: pixels ↔ degrees ↔ cm through a `Monitor` struct |
 | Counterbalancing | `CounterbalanceRoutine` (a recent addition) | `design.AddBWSFactor` / `GetPermutedBWSFactorCondition` — Latin-square between-subject assignment, present from the start |
 | Gamma correction | `monitors` calibration | `apparatus.GammaCorrector` — per-channel exponents, `exp.SetGamma` / `exp.CorrectColor` |
-| Data output | `.csv` / `.psydat` / Excel | Plain `.csv` (no comment lines, imports straight into a spreadsheet) plus a companion `-info.txt` holding the session metadata; both written through a buffered output file |
+| Data output | `.csv` / `.psydat` / Excel | Plain `.csv` (no comment lines, imports straight into a spreadsheet) plus a companion `-info.txt` holding the session metadata, including the program's version and commit. On the desktop, a third file, `-events.csv`, logs every frame presented, TTL code and key or button press with its SDL timestamp, row by row, so it survives a crash |
 | System reporting | `psychopy.info` | `sysinfo` package: CPU, GPU, audio, memory, machine — including a WMI path on Windows |
-| Hardware triggers | Parallel, serial, LabJack, Cedrus, EGI, BrainProducts, TriggerBox | Parallel port (Linux LPT), DLP-IO8, FT232H, Linux GPIO (Raspberry Pi and other SBCs), LabJack T4 over Modbus TCP, NeuroSpin MEG TTL box, NEUROSPEC MMBT-S, generic serial |
+| Hardware triggers | Parallel, serial, LabJack, Cedrus, EGI, BrainProducts, TriggerBox | Parallel port (Linux LPT), DLP-IO8, DLP-IO20, FT232H, Linux GPIO (Raspberry Pi and other SBCs), LabJack T4 over Modbus TCP, NeuroSpin MEG TTL box, NEUROSPEC MMBT-S, generic serial |
 | Eye tracking | ioHub: EyeLink, Tobii, GazePoint, Pupil Labs; calibration/validation routines, ROI component | `eyetracker` package: vendor-neutral `Tracker` interface, EyeLink and Tobii Pro via a Python bridge process, null and mouse-simulated trackers, calibration through `exp.CalibrateTracker` |
 | Networked recording control | Egi/`iohub`, `emulator`, MQTT/OSC components | EGI NetStation event markers over TCP/IP (ECI), plus a "BEL_video" participant-video recorder client |
-| Worked examples | A demos folder | over 50 complete paradigms in `examples/` (plus ~30 feature demos), plus a `tests/` suite of programs whose output is analysed to verify timing and hardware behaviour |
+| Worked examples | A demos folder | 70 complete paradigms in `examples/` (plus 37 feature demos), plus a `tests/` suite of programs whose output is analysed to verify timing and hardware behaviour |
 
 The core of an experiment — window, text, images, shapes, gratings, dot fields,
 keyboard and mouse input, sound, trial structure, randomisation, staircases,
@@ -84,8 +84,11 @@ sample, drained samples and fixation/saccade/blink events) with an EyeLink and
 a Tobii Pro back end, a null tracker, and a mouse-driven simulator. The vendor
 SDK runs in a small Python bridge process rather than being linked in, so the
 Go build stays pure and cross-compilable — the same split ioHub makes, for a
-different reason. Calibration is one call, `exp.CalibrateTracker`, drawn by the
-EyeLink's own routine or, for the Tobii, by goxpyriment itself. What PsychoPy
+different reason. Calibration is one call, `exp.CalibrateTracker`. goxpyriment
+draws the targets itself, one at a time, and timestamps each onset. It does
+this for the Tobii and also for the EyeLink, whose bridge relays the Host PC's
+target requests. Alternatively, the EyeLink can run its own setup routine in a
+window of its own. What PsychoPy
 still has and goxpyriment does not: GazePoint and Pupil Labs back ends,
 validation routines, a region-of-interest component, and Builder integration.
 Both have been run against real hardware (EyeLink on a MEG rig, Tobii on
@@ -107,6 +110,9 @@ goxpyriment equivalent:
   `stimuli.ThermometerDisplay` and `stimuli.TextInput`, which cover some but
   not all of this ground.
 - **`BufferImageStim`** — snapshotting a rendered screen for fast redisplay.
+  `stimuli.Canvas` covers the usual use: an offscreen render target that
+  stimuli are drawn into once and that is then shown as a single texture. It
+  cannot capture what is already on the screen.
 - **`windowWarp`** — spherical and cylindrical warping for domes and curved
   screens.
 - The entire 3D/VR branch: `rift`, `SphereStim`, `ObjMeshStim`,
@@ -119,7 +125,10 @@ participant-recruitment integrations (Prolific, MTurk, Qualtrics, Sona),
 credit and statistics dashboards, and compatibility checking.
 
 goxpyriment compiles to WebAssembly and runs in the browser (see
-[WASM.md](WASM.md)), so the *runtime* half of this exists. For server-side
+[WASM.md](WASM.md)), so the *runtime* half of this exists. The same build runs
+on phones and tablets: the canvas fills the viewport, an on-screen response pad
+stands in for the keyboard, and taps arrive through `exp.Touch` (see
+[Phones and tablets](WASM.md#phones-and-tablets)). For server-side
 data collection, a browser build can be packaged as a study for a
 [JATOS](https://www.jatos.org) server (`make jatos-NAME` builds the `.jzip`), and
 its results are then uploaded there rather than downloaded (see
@@ -145,7 +154,9 @@ participant-supplied media at measured onsets.
 - A **plugin architecture** for third-party components.
 - The **`Session`** API for running several experiments under one process.
 - **Alerts and linting** that catch common design errors before a run.
-- A **logging framework** with configurable levels.
+- A **logging framework** with configurable levels. goxpyriment's
+  `-events.csv` records every frame, TTL code and input event, but it has no
+  levels and is not a general-purpose log.
 - A substantial **teaching corpus** and community.
 
 ### 6. Camera and speech
