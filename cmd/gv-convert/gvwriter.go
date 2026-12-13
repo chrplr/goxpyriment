@@ -27,7 +27,7 @@ type gvHeader struct {
 }
 
 // formatRawRGBA is the Format value for LZ4-compressed raw RGBA frames.
-// goxpyriment's reader (stimuli/gvvideo_buf.go) LZ4-decompresses straight into
+// goxpyriment's reader (internal/gvbuf/gvbuf.go) LZ4-decompresses straight into
 // a texture and never DXT-decodes, so this is the only format it can play.
 const formatRawRGBA = 0
 

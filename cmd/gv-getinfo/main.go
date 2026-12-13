@@ -67,7 +67,7 @@ func main() {
 }
 
 // formatName describes the Format field. Only raw RGBA is playable by
-// goxpyriment: stimuli/gvvideo_buf.go LZ4-decompresses straight into a texture
+// goxpyriment: internal/gvbuf/gvbuf.go LZ4-decompresses straight into a texture
 // and never DXT-decodes.
 func formatName(f uint32) (name string, playable bool) {
 	switch f {

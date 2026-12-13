@@ -13,6 +13,7 @@ import (
 	"github.com/funatsufumiya/go-gv-video/gvvideo"
 
 	xio "github.com/chrplr/goxpyriment/apparatus"
+	"github.com/chrplr/goxpyriment/internal/gvbuf"
 )
 
 // VideoFrameLog records the actual display timing for one video frame.
@@ -74,7 +75,7 @@ func (v *GvVideo) preload(screen *xio.Screen) error {
 	}
 	v.texture = tex
 	v.rgba = make([]byte, v.gv.Header.FrameBytes)
-	v.compressedBuf = make([]byte, gvMaxCompressedSize(v.gv))
+	v.compressedBuf = make([]byte, gvbuf.MaxCompressedSize(v.gv))
 	return nil
 }
 
@@ -100,7 +101,7 @@ func (v *GvVideo) Unload() error {
 
 // updateFrame decompresses frame frameID into the GPU texture.
 func (v *GvVideo) updateFrame(frameID int) error {
-	if err := gvReadFrameInto(v.gv, uint32(frameID), v.compressedBuf, v.rgba); err != nil {
+	if err := gvbuf.ReadFrameInto(v.gv, uint32(frameID), v.compressedBuf, v.rgba); err != nil {
 		return fmt.Errorf("GvVideo updateFrame %d: %w", frameID, err)
 	}
 	return v.texture.Update(nil, v.rgba, int32(v.gv.Header.Width*4))

@@ -12,6 +12,7 @@ import (
 	"github.com/funatsufumiya/go-gv-video/gvvideo"
 
 	xio "github.com/chrplr/goxpyriment/apparatus"
+	"github.com/chrplr/goxpyriment/internal/gvbuf"
 )
 
 // GvVideoSequence plays multiple .gv clips back-to-back without dropping a
@@ -96,7 +97,7 @@ func NewGvVideoSequence(paths []string) (*GvVideoSequence, error) {
 
 	var maxCompressedBytes uint64
 	for _, gv := range gvs {
-		if c := gvMaxCompressedSize(gv); c > maxCompressedBytes {
+		if c := gvbuf.MaxCompressedSize(gv); c > maxCompressedBytes {
 			maxCompressedBytes = c
 		}
 	}
@@ -144,7 +145,7 @@ func (s *GvVideoSequence) preload(screen *xio.Screen) error {
 
 func (s *GvVideoSequence) updateFrame(globalFrame int) error {
 	gv, localFrame := s.segmentFor(globalFrame)
-	if err := gvReadFrameInto(gv, localFrame, s.compressedBuf, s.rgba); err != nil {
+	if err := gvbuf.ReadFrameInto(gv, localFrame, s.compressedBuf, s.rgba); err != nil {
 		return fmt.Errorf("GvVideoSequence updateFrame %d: %w", globalFrame, err)
 	}
 	return s.texture.Update(nil, s.rgba, int32(s.gvs[0].Header.Width*4))

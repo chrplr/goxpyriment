@@ -2,9 +2,18 @@
 
 `control/experiment.go` defines the **`Experiment` facade** — the single object an experiment program interacts with. It owns every subsystem (screen, input, audio, data, design) and exposes thin convenience methods over them. Here's how it works, following the lifecycle:
 
+The methods are spread over several files of the `control` package, by topic:
+`experiment.go` holds the struct, the constructors and the lifecycle
+(`Initialize`, `Run`, `End`, `Fatal`); `show.go` the presentation helpers
+(`Show`, `ShowTS`, `ShowFrames`, `ShowAndGetRT`, `Blank`, …); `events.go` the
+waits and event polling (`Wait`, `PollEvents`, `pumpFrame`, …); `text_fit.go`
+the text layout and fonts (`FittedTextBox`, `DrawArea`, `LoadFont`, …);
+`data.go` the data file and design wrappers; `display.go` the screen settings
+(`SetVSync`, `SetLogicalSize`, `SetGamma`, cursor).
+
 ## 1. The `Experiment` struct (the facade)
 
-`Experiment` (lines 78–169) bundles pointers to the focused subsystem packages:
+`Experiment` bundles pointers to the focused subsystem packages:
 
 - `Screen` (`apparatus.Screen`) — window + renderer
 - `Keyboard` / `Mouse` (`apparatus`) — input
@@ -14,7 +23,7 @@
 
 Plus config (`BackgroundColor`, `Fullscreen`, `ScreenNumber`, fonts) and internal state: `event EventState`, `quitFlag` (atomic, set by the signal handler), `endOnce` (ensures the data footer is written exactly once), and `endDone` (set once `End` has finished, so the signal handler stands down).
 
-The doc comment (lines 55–62) states the design intent: **most methods are thin delegations** to subsystem packages, keeping the user API simple.
+The doc comment above the struct states the design intent: **most methods are thin delegations** to subsystem packages, keeping the user API simple.
 
 ## 2. Construction & initialization
 
@@ -23,7 +32,7 @@ The doc comment (lines 55–62) states the design intent: **most methods are thi
 - **`Initialize()`** (1132) does the real setup, in order:
   1. Loads the embedded SDL/TTF/IMG binaries (reusing loaders cached by `GetParticipantInfo` to avoid a double-load crash on macOS).
   2. `sdl.Init` + `ttf.Init`, audio device, then `apparatus.NewScreen`.
-  3. Wires `Keyboard`/`Mouse` with **poll closures** (lines 1247–1291) — these call back into `e.PollEvents`, so all input flows through the experiment's single event drain.
+  3. Wires `Keyboard`/`Mouse` with **poll closures** (in `Initialize`) — these call back into `e.PollEvents`, so all input flows through the experiment's single event drain.
   4. Loads the default Inconsolata font, creates the `DataFile`, writes system/display/participant metadata into the companion `-info.txt`.
   5. Spawns a **signal handler goroutine** (1381) for Ctrl-C/SIGTERM: it only sets `quitFlag` and waits 3 s, during which the main goroutine sees the quit, unwinds and runs `End`, which saves the data. Only if `End` has not finished by then (`endDone`) — the main goroutine is blocked outside `Run` — does it call `finalizeData()`, drive the marker lines low and exit. It deliberately never calls SDL teardown (SDL calls from two OS threads → SIGSEGV).
 

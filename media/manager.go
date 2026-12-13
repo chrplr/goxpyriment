@@ -14,6 +14,7 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 
 	"github.com/chrplr/goxpyriment/apparatus"
+	"github.com/chrplr/goxpyriment/internal/gvbuf"
 	"github.com/chrplr/goxpyriment/media/present"
 )
 
@@ -541,7 +542,7 @@ func (mgr *MovieManager) advanceMovie(m *Movie, now time.Duration) ([]stagedCall
 	// condition firing only).
 	if m.totalFramesDecoded != oldDecoded && m.totalFramesDecoded >= 1 {
 		withinLoop := uint32((m.totalFramesDecoded - 1) % m.fcount)
-		if err := gvReadFrameInto(m.gv, withinLoop, m.compressedBuf, m.rgba); err != nil {
+		if err := gvbuf.ReadFrameInto(m.gv, withinLoop, m.compressedBuf, m.rgba); err != nil {
 			return staged, false, fmt.Errorf("media: decode movie %q frame %d (loop %d): %w",
 				m.Tag, withinLoop+1, m.loopCounter, err)
 		}

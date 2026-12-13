@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Zyko0/go-sdl3/sdl"
+	"github.com/chrplr/goxpyriment/internal/gvbuf"
 	"github.com/funatsufumiya/go-gv-video/gvvideo"
 )
 
@@ -180,7 +181,7 @@ func NewMovie(mgr *MovieManager, gv *gvvideo.GVVideo, opts ...Option) (*Movie, e
 		return nil, fmt.Errorf("media.NewMovie: GV file reports frame count=%d", m.fcount)
 	}
 	m.rgba = make([]byte, gv.Header.FrameBytes)
-	m.compressedBuf = make([]byte, gvMaxCompressedSize(gv))
+	m.compressedBuf = make([]byte, gvbuf.MaxCompressedSize(gv))
 	mgr.add(m)
 	return m, nil
 }
