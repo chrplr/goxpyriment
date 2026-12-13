@@ -23,7 +23,9 @@ brew install git
 brew install go
 ```
 
-Otherwise, follow the steps below.
+Otherwise, follow the steps below. (Installing Homebrew itself requires an
+administrator account. Without one, follow the steps below and use the
+no-administrator option for Go.)
 
 ### 1. Install Apple Command Line Tools
 
@@ -36,16 +38,24 @@ Before installing anything else, macOS needs its basic developer foundation.
    ```
 3. A popup will appear — click **Install** and agree to the terms.
 
-### 2. Install Git
+### 2. Check Git
 
-macOS ships with an outdated Git; install the official version.
+The Command Line Tools installed in step 1 include Git. Check that it works:
 
-1. **Download:** Go to [git-scm.com/download/mac](https://git-scm.com/download/mac).
-2. Use the **binary installer** package.
-3. **Verify:**
-   ```bash
-   git --version
-   ```
+```bash
+git --version
+```
+
+You don't need a newer Git for goxpyriment. (git-scm.com no longer offers a
+standalone macOS installer; if you want a newer version anyway, use
+`brew install git`.)
+
+> **No Git?** If the Command Line Tools could not be installed (on a managed
+> Mac this may need your IT department), you can still use goxpyriment. Go
+> downloads libraries without Git. To get the goxpyriment repository itself, open
+> [github.com/chrplr/goxpyriment](https://github.com/chrplr/goxpyriment), click
+> **Code → Download ZIP**, and unzip it. You only lose the ability to update it
+> with `git pull`.
 
 ### 3. Install Go
 
@@ -57,6 +67,25 @@ macOS ships with an outdated Git; install the official version.
    ```bash
    go version
    ```
+
+> **No administrator rights?** The `.pkg` installer writes to `/usr/local/go`
+> and so asks for an administrator password. You can instead install Go in your
+> home folder. In Terminal, run:
+>
+> ```bash
+> mkdir -p ~/sdk
+> curl -L https://go.dev/dl/go1.26.5.darwin-arm64.tar.gz | tar -C ~/sdk -xz
+> echo 'export PATH="$HOME/sdk/go/bin:$PATH"' >> ~/.zprofile
+> ```
+>
+> - On an Intel Mac, replace `darwin-arm64` with `darwin-amd64`. Use the latest
+>   version listed on [go.dev/dl](https://go.dev/dl/).
+> - Download with `curl` in Terminal, as above, rather than with the browser:
+>   files the browser downloads get flagged by Gatekeeper.
+> - Do **not** unpack into `~/go`: Go uses that folder for downloaded modules.
+> - Open a **new** Terminal window and check with `go version`. To upgrade
+>   later, delete `~/sdk/go` and run the first two commands again with the new
+>   version.
 
 ### 4. Editor: Visual Studio Code (VS Code)
 
@@ -217,6 +246,23 @@ Install the latest version directly from the official site.
    ```bash
    go version
    ```
+
+   > **No `sudo` rights?** Install Go in your home folder instead of
+   > `/usr/local`. This replaces steps 2 and 3:
+   >
+   > ```bash
+   > mkdir -p ~/sdk
+   > tar -C ~/sdk -xzf go1.26.5.linux-amd64.tar.gz
+   > echo 'export PATH="$HOME/sdk/go/bin:$PATH"' >> ~/.bashrc
+   > source ~/.bashrc
+   > ```
+   >
+   > Do **not** unpack into `~/go`: Go uses that folder for downloaded modules.
+   > The `PATH` line puts your Go *before* any older system Go, so your Go is
+   > the one that runs. (If an older Go, 1.21 or later, is already installed,
+   > it also works: Go downloads a newer version by itself when a project needs
+   > one.) Without `sudo` you can't install Git with `apt`, but you rarely need
+   > it: see the "No Git?" note in the [macOS section](#2-check-git).
 
 5. **(Optional) Install a few additional tools**
 
