@@ -201,7 +201,9 @@ func (k *Keyboard) WaitKeysRT(keys []sdl.Keycode, timeoutMS int) (sdl.Keycode, i
 //
 // Unlike WaitKeysRT — which measures elapsed time from the function call —
 // the returned timestamp comes directly from the SDL3 KeyboardEvent.Timestamp
-// field, which is set at hardware-interrupt time. This makes it suitable for
+// field: the time the event arrived, stamped by the platform or by SDL when it
+// received it, before any application code reads it. Its resolution is the
+// platform's (1 ms under Wayland, for instance). This makes it suitable for
 // computing reaction times relative to a stimulus onset captured with
 // Screen.FlipTS():
 //

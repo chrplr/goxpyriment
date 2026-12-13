@@ -677,11 +677,11 @@ Always use `exp.Wait` for inter-trial and inter-stimulus intervals — it keeps 
 
 ### Nanosecond event timestamps
 
-SDL3 timestamps every input event **at hardware-interrupt time**, before any application code runs. The timestamp is stored with the event in the SDL event queue, where it remains untouched until your code reads it.
+SDL3 timestamps every input event **when it arrives**, before any application code runs: with the time the platform attached to it, or SDL's own clock reading on receipt, at the platform's resolution (1 ms under Wayland, for instance). The timestamp is stored with the event in the SDL event queue, where it remains untouched until your code reads it.
 
-This has a crucial consequence: **it does not matter when you call `GetKeyEventTS`**. Any keypress that occurred — even during `exp.Wait`, between two `ShowTS` calls, or while other computation was running — is waiting in the queue with its exact hardware timestamp. Nothing is lost. This is fundamentally different from a polling-based approach, where a keypress can only be measured from the moment the polling function is called, and any code running before that call inflates the apparent RT.
+This has a crucial consequence: **it does not matter when you call `GetKeyEventTS`**. Any keypress that occurred — even during `exp.Wait`, between two `ShowTS` calls, or while other computation was running — is waiting in the queue with its original timestamp. Nothing is lost. This is fundamentally different from a polling-based approach, where a keypress can only be measured from the moment the polling function is called, and any code running before that call inflates the apparent RT.
 
-`exp.ShowTS(stim)` records the SDL nanosecond time of the VSYNC flip. `GetKeyEventTS` retrieves the event's own hardware timestamp. Subtracting the two gives hardware-precision RT regardless of how much code ran in between:
+`exp.ShowTS(stim)` records the SDL nanosecond time of the VSYNC flip. `GetKeyEventTS` retrieves the event's own timestamp. Subtracting the two gives the RT regardless of how much code ran in between:
 
 ```go
 onset, _ := exp.ShowTS(stim1)   // record flip timestamp
@@ -704,7 +704,7 @@ goxpyriment exposes time through **two independent clocks with different zero po
 
 **The rule.** Measure reaction times entirely on the SDL clock — subtract a `FlipTS`/`ShowTS` onset from a `GetKeyEventTS` response. Use the Go clock only for things you *schedule* rather than *measure*: ISIs, fixation durations, block pacing, and log timestamps. Crossing the two — e.g. `keyTS - clock.GetTimeNS()` — is meaningless.
 
-**Why two clocks?** The SDL clock is the one SDL stamps onto hardware input events at interrupt time (see the previous subsection), so it is the only clock that can measure RT without inflation from intervening code. The Go clock needs no SDL context, is what `exp.Wait`, `clock.Wait`, and `Clock.SleepUntil` are built on, and is the natural choice for scheduling and for log timestamps that just need to be internally consistent.
+**Why two clocks?** The SDL clock is the one SDL stamps onto input events as they arrive (see the previous subsection), so it is the only clock that can measure RT without inflation from intervening code. The Go clock needs no SDL context, is what `exp.Wait`, `clock.Wait`, and `Clock.SleepUntil` are built on, and is the natural choice for scheduling and for log timestamps that just need to be internally consistent.
 
 The two roles coexist cleanly in a single trial loop — Go clock for pacing and logging, SDL clock for the RT:
 

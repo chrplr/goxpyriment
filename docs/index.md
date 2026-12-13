@@ -17,10 +17,10 @@
   library includes an array of visual stimuli (text, shapes, images,
   Gabor patches, moving dot clouds, ...) and audio capabilities (WAV
   playback and tone generation).  A lot of effort was devoted to
-  ensure timing reliability. For instance, input events are
-  timestamped by the operating system at hardware-interrupt time, so
-  reaction times are computed by subtracting two OS-level timestamps
-  rather than relying on continuous polling. The framework also
+  ensure timing reliability. For instance, input events carry
+  the timestamp they were given on arrival, by the platform or by SDL, so
+  reaction times are computed by subtracting two timestamps on the same
+  clock rather than relying on continuous polling. The framework also
   supports sending and receiving TTL signals to synchronize with
   various external equipment. Go's garbage collector can be disabled, greatly
   reducing the probability of unpredictable pauses that could corrupt

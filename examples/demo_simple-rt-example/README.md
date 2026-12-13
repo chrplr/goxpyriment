@@ -4,7 +4,7 @@ A minimal **simple reaction time** task. A fixation cross appears for 1000 ms, t
 
 This example illustrates:
 
-- Hardware-precision RT measurement using `exp.ShowTS` + `exp.Keyboard.GetKeyEventTS`: the key event is timestamped at hardware-interrupt time and preserved in the SDL event queue. This means a response made *during* the GO display is not lost — it sits in the queue with its original hardware timestamp, and `GetKeyEventTS` retrieves it immediately after the blank, giving the correct RT without any polling bias.
+- RT measurement from the event's own timestamp using `exp.ShowTS` + `exp.Keyboard.GetKeyEventTS`: the key event is timestamped when it arrives and preserved in the SDL event queue. This means a response made *during* the GO display is not lost — it sits in the queue with its original timestamp, and `GetKeyEventTS` retrieves it immediately after the blank, giving the correct RT without any polling bias.
 - Using `exp.Keyboard.Clear()` at the start of each trial to discard stale events from the previous trial.
 - Converting nanosecond timestamps to milliseconds.
 - Saving key code, key name, and RT to the data file.
