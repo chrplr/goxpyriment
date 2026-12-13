@@ -1,7 +1,7 @@
 ---
 title: Migrating to goxpyriment
 author: Claude Sonnet and Christophe Pallier
-date: 2026-06-04
+date: 2026-12-13
 ---
 
 # Migrating to goxpyriment
@@ -24,7 +24,7 @@ Goxpyriment was directly inspired by Expyriment and shares its philosophy: a sin
 
 | Expyriment (Python) | goxpyriment (Go) | Notes |
 |---|---|---|
-| `design.Experiment("name")` | `control.NewExperimentFromFlags("name", bg, fg, fontSize)` | Also parses `-w`, `-d`, `-s` flags. |
+| `design.Experiment("name")` | `control.NewExperimentFromFlags("name", bg, fg, fontSize)` | Also parses `-w`, `-d`, `-s` flags, and `-config FILE` to set their defaults from a TOML file. |
 | `control.initialize(exp)` | *(called inside `NewExperimentFromFlags`)* | SDL, audio, font, and data file initialized automatically. |
 | `control.end(exp)` | `defer exp.End()` | Always defer immediately after construction. |
 | `exp.clock.wait(1000)` | `exp.Wait(1000)` | Both pump the event loop; both abort on ESC. |
@@ -47,6 +47,7 @@ Goxpyriment was directly inspired by Expyriment and shares its philosophy: a sin
 | `block.add_trials([t1, t2])` | `block.AddTrial(t, copies, randomPosition)` | |
 | `block.shuffle_trials()` | `block.ShuffleTrials()` | |
 | `io.DataFile` | `exp.Data` (`*results.DataFile`) | Opened automatically; output to `~/goxpy_data/` (or `$GOXPY_DATA`). The `.csv` holds data rows only; the `#` metadata goes to a companion `-info.txt` (see below). |
+| Event file (`events/*.xpe`) | `-events.csv` beside the data file | Written automatically on the desktop: one row per frame presented, TTL code and key or button press, on the SDL nanosecond clock. `-event-log=false` turns it off. |
 
 ### Side-by-side: simple RT trial
 
@@ -142,7 +143,7 @@ PsychoPy Coder mode and goxpyriment are structurally similar: both give you a wi
 | `visual.Circle(win, radius=0.5, units='pix')` | `stimuli.NewCircle(radius, color)` | |
 | `visual.Rect(win, width=100, height=50)` | `stimuli.NewRectangle(cx, cy, w, h, color)` | |
 | `visual.ImageStim(win, image='img.png')` | `stimuli.NewPicture("img.png", x, y)` | |
-| `visual.GratingStim(win, sf=0.05, ori=45)` | `stimuli.NewGaborPatch(sigma, theta, lambda, ...)` | See spatial/temporal frequency note below. |
+| `visual.GratingStim(win, sf=0.05, ori=45)` | `stimuli.NewGaborPatch(sigma, theta, lambda, ...)` | Static patch; `lambda` is a wavelength in pixels. For a drifting grating, `stimuli.PresentMovingGrating`. See the spatial-frequency note below. |
 | `stim.draw(); win.flip()` | `exp.Show(stim)` | |
 | `stim.setPos((x, y))` | `stim.SetPosition(control.Point(x, y))` | |
 | `event.waitKeys(keyList=['f','j'])` | `exp.Keyboard.WaitKeys(keys, timeout)` | |
@@ -224,11 +225,11 @@ func main() {
 
 **Builder vs Coder.** PsychoPy Builder generates Python Coder scripts. There is no Builder equivalent in goxpyriment; all experiments are written in code. 
 
-**Spatial frequency.** PsychoPy's `GratingStim` spatial frequency is in cycles/degree (when `units='deg'`). Goxpyriment's `spatialFreq` is in **cycles per pixel**. Convert: `sf_cpx = sf_cpd / mon.DegToPx(1)`.
+**Spatial frequency.** PsychoPy's `GratingStim` spatial frequency is in cycles/degree (when `units='deg'`). Goxpyriment uses pixels, in two forms. `NewGaborPatch` takes a **wavelength** `lambda` in pixels per cycle: `lambda = mon.DegToPx(1) / sf_cpd`. The moving gratings (`PresentMovingGrating`, `PresentMovingGratingDisk`, `PresentMovingGabor`) take `spatialFreq` in **cycles per pixel**: `sf_cpp = sf_cpd / mon.DegToPx(1)`.
 
 **TrialHandler nReps.** PsychoPy's `TrialHandler` accepts a list of condition dicts and repeats them. The equivalent in goxpyriment is `block.AddTrial(t, nReps, randomPosition)` where `randomPosition=true` shuffles. For multiple condition lists, build one block per block and call `exp.ShuffleBlocks()` if needed.
 
-**Psychtoolbox-style timestamps.** PsychoPy's `logging.flush()` and `win.recordFrameIntervals` give post-hoc timing diagnostics. In goxpyriment, `PresentStreamOfImages` returns a `[]TimingLog` per item. Use the SDL-clock `OnsetNS`/`OffsetNS` for timing analysis (they share the clock of input-event timestamps); `ActualOnset`/`ActualOffset` are Go-clock diagnostics only and must not be subtracted from event timestamps.
+**Psychtoolbox-style timestamps.** PsychoPy's `logging.flush()` and `win.recordFrameIntervals` give post-hoc timing diagnostics. In goxpyriment, every run on the desktop writes an event log, `-events.csv`, beside the data file. It has one row per frame presented, TTL code and input event, all on the SDL nanosecond clock, so frame intervals and dropped frames can be read from it afterwards. Within a stream, `PresentStreamOfImages` returns a `[]TimingLog` per item. Use the SDL-clock `OnsetNS`/`OffsetNS` for timing analysis (they share the clock of input-event timestamps); `ActualOnset`/`ActualOffset` are Go-clock diagnostics only and must not be subtracted from event timestamps.
 
 ---
 
@@ -337,7 +338,7 @@ func main() {
 
 **Quest staircase.** PTB's `Quest` functions are a set of global procedures (`QuestCreate`, `QuestUpdate`, `QuestMean`). `staircase.NewQuest(cfg)` is an object that implements the same Bayesian update; call `sc.Intensity()`, `sc.Update(correct)`, `sc.Threshold()`. The parameters (`tGuess`, `tGuessSd`, `pThreshold`, `beta`, `delta`, `gamma`) map directly.
 
-**EEG triggers.** PTB sends triggers via `lptwrite` (Windows parallel port). Goxpyriment provides `triggers.NewDLPIO8`, `triggers.NewMEGTTLBox`, `triggers.NewMMBTS` (the NEUROSPEC MMBT-S), and `triggers.NewParallelPort`, all implementing the same `OutputTTLDevice` interface with `Send(mask)`, `Pulse(line, duration)`, and `AllLow()`. For labs that mark the EEG stream over the network instead of with a TTL line, `triggers.NewNetStation(host)` speaks the EGI NetStation ECI protocol (`Synchronize`, `StartRecording`, `SendEvent("STIM")`); and `triggers.NewVideoRecorder(host)` drives the "BEL_video" participant-video recorder (`Start`, `Label("TRL", "001")`, `Stop`). Both are TCP clients — richer than a TTL pulse but bounded by network latency, so keep a `Pulse` for sub-millisecond onset markers. See [UserManual §17](UserManual.md#17-hardware-triggers-and-ttl-devices).
+**EEG triggers.** PTB sends triggers via `lptwrite` (Windows parallel port). Goxpyriment provides `triggers.NewDLPIO8`, `triggers.NewDLPIO20`, `triggers.NewMEGTTLBox`, `triggers.NewMMBTS` (the NEUROSPEC MMBT-S), `triggers.NewLabJackT4`, `triggers.NewFT232H`, `triggers.NewLinuxGPIOTrigger` (Raspberry Pi and other single-board computers), and `triggers.NewParallelPort` (Linux only), all implementing the same `OutputTTLDevice` interface with `Send(mask)`, `Pulse(line, duration)`, and `AllLow()`. For labs that mark the EEG stream over the network instead of with a TTL line, `triggers.NewNetStation(host)` speaks the EGI NetStation ECI protocol (`Synchronize`, `StartRecording`, `SendEvent("STIM")`); and `triggers.NewVideoRecorder(host)` drives the "BEL_video" participant-video recorder (`Start`, `Label("TRL", "001")`, `Stop`). Both are TCP clients — richer than a TTL pulse but bounded by network latency, so keep a `Pulse` for sub-millisecond onset markers. See [UserManual §17](UserManual.md#17-hardware-triggers-and-ttl-devices).
 
 **No Flip scheduling.** PTB's `Screen('Flip', win, when)` allows scheduling a flip at a specific VBL. Goxpyriment does not support scheduled flips; instead, call `SleepUntil(target)` on a `clock.Clock` (there is no package-level `clock.SleepUntil`) before `exp.Show` to achieve frame-accurate onset scheduling, or use the stream functions (`PresentStreamOfImages`) which handle VSYNC-locked scheduling internally.
 
@@ -351,4 +352,4 @@ func main() {
 
 **RSVP / rapid stimulus sequences.** Go's garbage collector can pause execution mid-sequence. The stream functions (`PresentStreamOfImages`, `PresentStreamOfText`) disable GC automatically for the duration of the stream. Do not implement your own VSYNC-locked loop without also disabling GC (`debug.SetGCPercent(-1)`).
 
-**Single binary distribution.** Unlike Python (Expyriment, PsychoPy) and MATLAB (PTB), goxpyriment experiments compile to a single self-contained binary. Run `go build .` in the experiment directory; the result runs on any machine with the same OS and architecture without any runtime installation. For cross-platform distribution, use `GOOS=windows GOARCH=amd64 go build .` etc. — see [Installation](Installation.md).
+**Single binary distribution.** Unlike Python (Expyriment, PsychoPy) and MATLAB (PTB), goxpyriment experiments compile to a single self-contained binary. Run `go build .` in the experiment directory; the result runs on any machine with the same OS and architecture without any runtime installation. For cross-platform distribution, use `GOOS=windows GOARCH=amd64 go build .` etc. — see Step 8 of [Creating Your Own Experiment](CreatingYourOwnExperiment.md).
