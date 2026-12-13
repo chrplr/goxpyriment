@@ -89,6 +89,18 @@ If you do not already have a favourite editor (Vim or Emacs work great too), ins
    git --version
    ```
 
+> **No administrator rights?** Use **Portable Git** instead of the installer.
+> On the same download page, pick the **Portable ("thumbdrive edition")**
+> `.exe` and run it. It just unpacks Git into a folder you choose (for example
+> `C:\Users\YourName\AppData\Local\Programs\PortableGit`), with nothing
+> installed system-wide.
+>
+> - Start **Git Bash** by double-clicking `git-bash.exe` in that folder; you
+>   can pin it to the taskbar.
+> - So that other programs (Command Prompt, your editor) also find `git`, add
+>   the folder's `cmd` subfolder (`…\PortableGit\cmd`) to your **user** `Path`,
+>   the same way as for Go [below](#2-install-go).
+
 ### 2. Install Go
 
 1. **Download:** [go.dev/dl](https://go.dev/dl/) — choose the **Windows** installer (`.msi`).
@@ -99,6 +111,34 @@ If you do not already have a favourite editor (Vim or Emacs work great too), ins
    go version
    ```
    You should see `go version go1.26.5 windows/amd64` or later (goxpyriment needs Go 1.26.5 or newer).
+
+> **No administrator rights?** The `.msi` installer writes to `C:\Program Files`
+> and so asks for administrator rights. You can instead install Go in a
+> folder you own:
+>
+> 1. From [go.dev/dl](https://go.dev/dl/), download the **`.zip` archive** for
+>    Windows (`windows-amd64.zip`, or `windows-arm64.zip` on an ARM laptop)
+>    instead of the `.msi`.
+> 2. Extract it into a folder you can write to, for example
+>    `C:\Users\YourName\AppData\Local\Programs`. The archive contains a `go`
+>    folder, so you end up with `C:\Users\YourName\AppData\Local\Programs\go`.
+>    Do **not** extract it to `C:\Users\YourName\go`: Go uses that folder for
+>    downloaded modules.
+> 3. Add its `bin` subfolder to your **user** `Path`; this needs no
+>    administrator rights. Click **Start**, type `environment variables`,
+>    choose **"Edit environment variables for your account"**, select **Path**
+>    in the upper list, click **Edit → New**, and enter
+>    `C:\Users\YourName\AppData\Local\Programs\go\bin`. Click **OK** in both
+>    windows.
+> 4. Open a **new** terminal and check with `go version`.
+>
+> To upgrade later, delete the `go` folder and extract the new archive in its
+> place.
+>
+> If your IT department has already installed an older Go (1.21 or later),
+> you may not need any of this. When a project requires a newer version, Go
+> downloads it automatically, into your own folders, the first time you build
+> the project.
 
 ### 3. Editor
 
