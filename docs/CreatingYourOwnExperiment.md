@@ -115,6 +115,10 @@ go mod tidy                 # downloads goxpyriment and everything it needs
 records exact versions in `go.mod` / `go.sum`. Run it again any time you add a
 new `import` or when Go complains it can't find a package.
 
+> **Why a folder, `go.mod` and `go run .`?** [First Steps in Go](first_steps_in_go.md)
+> explains how Go organises a project, compared with Python, and where to put
+> an experiment so that it builds.
+
 You should now have these files:
 
 ```text

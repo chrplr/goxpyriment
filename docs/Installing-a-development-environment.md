@@ -253,7 +253,9 @@ go mod init hello
 - `mkdir hello` — **m**a**k**e a new **dir**ectory (folder) named `hello`.
 - `cd hello` — **c**hange **d**irectory: step inside the folder you just made.
   Every command you type from now on runs *inside* this folder.
-- `go mod init hello` — set up the folder as a Go project.
+- `go mod init hello` — set up the folder as a Go project. (Coming from
+  Python? [First Steps in Go](first_steps_in_go.md) explains why Go works with
+  folders and a `go.mod` file rather than single scripts.)
 
 > **Where did the folder go?** It is created inside whatever folder the terminal
 > is currently "in" — usually your home folder (e.g. `C:\Users\YourName` on

@@ -1,5 +1,9 @@
 # A discussion between Gemini and Me about Go vs. Python (March 2026)
 
+> For the practical side — how a Go project is laid out, `go run .`, `go.mod`,
+> and the language habits that surprise Python users — see
+> [First Steps in Go](first_steps_in_go.md).
+
 > Me: Is it fair to say that Go is simpler than Python?
  
 Gemini:

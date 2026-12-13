@@ -54,6 +54,8 @@ content, split.
 **Start here — install and build your first experiment**
 
 1. Read **[Install](Installation.md)** and build the bundled examples. [[PDF](Installation.pdf)]
+   New to Go? **[First Steps in Go](first_steps_in_go.md)** explains, for
+   Python users, how a Go project is laid out, `go run .`, and `go.mod`.
 2. **[Creating Your Own Experiment](CreatingYourOwnExperiment.md)** — a
    step-by-step beginner guide from an empty folder to a shareable
    executable.

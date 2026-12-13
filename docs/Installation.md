@@ -52,18 +52,22 @@ Then there are two possibilities. You have either:
    source code, say `experiment.go` (it can be any file with the
    `.go` extension).
 
-    Then, execute the command line:
+    Then, from inside that folder, execute the command line:
 
     ```
-    go run experiment.go    # replace experiment by the actual name
+    go run .
     ```
 
     Or build the app, then run it, by typing:
 
     ```
-    go build experiment.go
-    ./experiment
+    go build .
+    ./experiment    # named after the `module` line of go.mod (experiment.exe on Windows)
     ```
+
+    Name the folder (`.`), not a file: `go run experiment.go` compiles only
+    that one file, and fails as soon as the program is split across several
+    `.go` files. See [First Steps in Go](first_steps_in_go.md).
 
 2. A single `.go` file, say `experiment.go`.
 
