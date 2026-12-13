@@ -226,9 +226,9 @@ Fields of type `FieldText` (the default) render as text input boxes. Fields of t
 | Click a field | Focus it |
 | Type | Append text to the focused field |
 | Backspace | Delete last character |
-| Tab / Shift-Tab, Down / Up | Move focus to next / previous field (text, checkbox or select) |
-| Right / Left, Space | Change the focused checkbox or select (Space types a space in a text field) |
-| Enter | Confirm (same as clicking OK) |
+| Tab / Shift-Tab, Down / Up | Move focus to the next / previous field (text, checkbox or select), then to the Go! and Cancel buttons |
+| Right / Left, Space | Change the focused checkbox or select (Space types a space in a text field); on a button, Right / Left moves to the other button and Space presses it |
+| Enter | Confirm (same as clicking Go!), or cancel when Cancel has the focus |
 | Escape / close window | Cancel — `ErrCancelled` is returned |
 
 ### Session persistence

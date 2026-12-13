@@ -230,5 +230,17 @@ func (p infoPainter) draw(title string, f *infoForm, fillsOutput, caretOn bool) 
 	r.RenderFillRect(&cancel)
 	p.centered("Cancel", cancel, dlgColWhite)
 
+	// Focus outline around a button reached with Tab, as around the fields.
+	for _, b := range []struct {
+		focus int
+		rect  sdl.FRect
+	}{{f.focusOK(), ok}, {f.focusCancel(), cancel}} {
+		if f.focus == b.focus {
+			ring := sdl.FRect{X: b.rect.X - 4, Y: b.rect.Y - 4, W: b.rect.W + 8, H: b.rect.H + 8}
+			p.setColor(dlgColFocus)
+			r.RenderRect(&ring)
+		}
+	}
+
 	r.Present()
 }

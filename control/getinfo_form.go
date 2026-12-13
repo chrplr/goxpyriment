@@ -53,14 +53,16 @@ type infoForm struct {
 	selectIdx []int // FieldSelect
 	checkIdx  []int // FieldCheckbox
 
-	// Every widget is reachable from the keyboard, in the order it is drawn.
-	// A console has no pointer -- a KMSDRM tty, a testing rig without a mouse
-	// on it -- and a dialog whose checkboxes and option rows can only be
-	// clicked cannot be filled in at all there.
+	// Every widget is reachable from the keyboard, in the order it is drawn,
+	// the Go! and Cancel buttons last. A console has no pointer -- a KMSDRM
+	// tty, a testing rig without a mouse on it -- and a dialog whose
+	// checkboxes and option rows can only be clicked cannot be filled in at
+	// all there.
 	tabOrder []int
 
 	// focus indexes fields, not one of the per-type slices, so it can name any
-	// widget. -1 is nothing focused.
+	// widget; focusOK() and focusCancel(), just past the fields, are the two
+	// buttons. -1 is nothing focused.
 	focus int
 
 	// invalid tracks FieldNumber fields whose current value is not a positive
@@ -89,10 +91,21 @@ func newInfoForm(fields []InfoField, values map[string]string) *infoForm {
 	f.tabOrder = append(f.tabOrder, f.textIdx...)
 	f.tabOrder = append(f.tabOrder, f.selectIdx...)
 	f.tabOrder = append(f.tabOrder, f.checkIdx...)
-	if len(f.tabOrder) > 0 {
-		f.focus = f.tabOrder[0]
-	}
+	f.tabOrder = append(f.tabOrder, f.focusOK(), f.focusCancel())
+	f.focus = f.tabOrder[0]
 	return f
+}
+
+// focusOK and focusCancel are the focus values of the two buttons.
+func (f *infoForm) focusOK() int     { return len(f.fields) }
+func (f *infoForm) focusCancel() int { return len(f.fields) + 1 }
+
+// onField reports whether the focus is on a field (not a button, not nothing).
+func (f *infoForm) onField() bool { return f.focus >= 0 && f.focus < len(f.fields) }
+
+// onButton reports whether the focus is on Go! or Cancel.
+func (f *infoForm) onButton() bool {
+	return f.focus == f.focusOK() || f.focus == f.focusCancel()
 }
 
 // ── Geometry ─────────────────────────────────────────────────────────────────
@@ -149,7 +162,7 @@ func inRect(x, y float32, r sdl.FRect) bool {
 
 // editingText reports whether typing goes into the focused widget.
 func (f *infoForm) editingText() bool {
-	return f.focus >= 0 &&
+	return f.onField() &&
 		(f.fields[f.focus].Type == FieldText || f.fields[f.focus].Type == FieldNumber)
 }
 
@@ -158,7 +171,7 @@ func (f *infoForm) moveFocus(delta int) { f.focus = stepFocus(f.tabOrder, f.focu
 // operate applies the keyboard to the focused widget: the next or previous
 // option of a select, the other state of a checkbox.
 func (f *infoForm) operate(delta int) {
-	if f.focus >= 0 {
+	if f.onField() {
 		fl := f.fields[f.focus]
 		f.values[fl.Name] = cycleValue(fl, f.values[fl.Name], delta)
 	}
@@ -204,6 +217,10 @@ func (f *infoForm) key(k sdl.Keycode, mod sdl.Keymod) formOutcome {
 		return formCancel
 
 	case sdl.K_RETURN, sdl.K_KP_ENTER:
+		// Enter confirms from anywhere, except on a focused Cancel.
+		if f.focus == f.focusCancel() {
+			return formCancel
+		}
 		return f.submit()
 
 	case sdl.K_BACKSPACE:
@@ -229,17 +246,29 @@ func (f *infoForm) key(k sdl.Keycode, mod sdl.Keymod) formOutcome {
 	case sdl.K_UP:
 		f.moveFocus(-1)
 
-	case sdl.K_RIGHT:
-		f.operate(1)
-
-	case sdl.K_LEFT:
-		f.operate(-1)
+	case sdl.K_RIGHT, sdl.K_LEFT:
+		if f.onButton() { // the buttons sit side by side
+			if f.focus == f.focusOK() {
+				f.focus = f.focusCancel()
+			} else {
+				f.focus = f.focusOK()
+			}
+		} else if k == sdl.K_RIGHT {
+			f.operate(1)
+		} else {
+			f.operate(-1)
+		}
 
 	case sdl.K_SPACE:
 		// A space belongs to the text being typed; anywhere else it is the
 		// usual "operate this widget" key. EVENT_TEXT_INPUT delivers the
 		// character itself, so this only has to keep out of the way.
-		if !f.editingText() {
+		switch {
+		case f.focus == f.focusOK():
+			return f.submit()
+		case f.focus == f.focusCancel():
+			return formCancel
+		case !f.editingText():
 			f.operate(1)
 		}
 	}

@@ -27,8 +27,8 @@ func center(r sdl.FRect) (float32, float32) { return r.X + r.W/2, r.Y + r.H/2 }
 
 func TestNewInfoForm(t *testing.T) {
 	f := testForm()
-	if got, want := f.tabOrder, []int{1, 3, 2, 0}; !slices.Equal(got, want) {
-		t.Errorf("tab order = %v, want %v (text, number, select, checkbox)", got, want)
+	if got, want := f.tabOrder, []int{1, 3, 2, 0, 4, 5}; !slices.Equal(got, want) {
+		t.Errorf("tab order = %v, want %v (text, number, select, checkbox, Go!, Cancel)", got, want)
 	}
 	if f.focus != 1 {
 		t.Errorf("initial focus = %d, want 1 (the first text field)", f.focus)
@@ -43,11 +43,15 @@ func TestNewInfoForm(t *testing.T) {
 
 func TestInfoFormNoFields(t *testing.T) {
 	f := newInfoForm(nil, map[string]string{})
-	if f.focus != -1 {
-		t.Errorf("focus = %d, want -1", f.focus)
+	if f.focus != f.focusOK() {
+		t.Errorf("focus = %d, want Go! (%d)", f.focus, f.focusOK())
 	}
-	f.key(sdl.K_TAB, 0) // must not panic with nothing to focus
+	f.key(sdl.K_TAB, 0) // → Cancel
+	f.key(sdl.K_TAB, 0) // → Go!
 	f.typeText("x")
+	f.key(sdl.K_BACKSPACE, 0) // must not panic on a button
+	f.key(sdl.K_RIGHT, 0)     // → Cancel
+	f.key(sdl.K_LEFT, 0)      // → Go!
 	if out := f.key(sdl.K_RETURN, 0); out != formSubmit {
 		t.Errorf("Enter on an empty form = %v, want formSubmit", out)
 	}
@@ -176,5 +180,55 @@ func TestCaretVisible(t *testing.T) {
 		if got := caretVisible(c.ms); got != c.want {
 			t.Errorf("caretVisible(%d) = %v, want %v", c.ms, got, c.want)
 		}
+	}
+}
+
+// TestInfoFormButtonsByKeyboard: on a console there is no pointer, so Tab must
+// reach Go! and Cancel, and Enter or Space must press the focused one.
+func TestInfoFormButtonsByKeyboard(t *testing.T) {
+	f := testForm() // 4 fields: subject_id, age, hand, fullscreen, then the buttons
+	for i := 0; i < 4; i++ {
+		f.key(sdl.K_TAB, 0)
+	}
+	if f.focus != f.focusOK() {
+		t.Fatalf("4 tabs from the first field: focus = %d, want Go! (%d)", f.focus, f.focusOK())
+	}
+	f.key(sdl.K_TAB, 0)
+	if f.focus != f.focusCancel() {
+		t.Fatalf("5 tabs: focus = %d, want Cancel (%d)", f.focus, f.focusCancel())
+	}
+	f.key(sdl.K_TAB, 0)
+	if f.focus != 1 {
+		t.Errorf("6 tabs: focus = %d, want back to the first field (1, subject_id)", f.focus)
+	}
+	f.key(sdl.K_TAB, sdl.KMOD_SHIFT)
+	if f.focus != f.focusCancel() {
+		t.Errorf("shift-tab from the first field: focus = %d, want Cancel", f.focus)
+	}
+
+	// Cancel: Enter and Space both cancel.
+	if out := f.key(sdl.K_RETURN, 0); out != formCancel {
+		t.Errorf("Enter on Cancel = %v, want formCancel", out)
+	}
+	if out := f.key(sdl.K_SPACE, 0); out != formCancel {
+		t.Errorf("Space on Cancel = %v, want formCancel", out)
+	}
+
+	// Left/Right move between the buttons and change no value.
+	f.key(sdl.K_LEFT, 0)
+	if f.focus != f.focusOK() {
+		t.Fatalf("Left from Cancel: focus = %d, want Go!", f.focus)
+	}
+	if got := f.values["hand"]; got != "left" {
+		t.Errorf("arrows on a button changed a select: hand = %q", got)
+	}
+
+	// Go!: validates like Enter anywhere else.
+	if out := f.key(sdl.K_SPACE, 0); out != formContinue || !f.invalid["age"] {
+		t.Errorf("Space on Go! with an empty age = %v (invalid=%v), want formContinue and age marked", out, f.invalid)
+	}
+	f.values["age"] = "30"
+	if out := f.key(sdl.K_RETURN, 0); out != formSubmit {
+		t.Errorf("Enter on Go! with a valid form = %v, want formSubmit", out)
 	}
 }
