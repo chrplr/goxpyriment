@@ -26,7 +26,7 @@
   supports sending and receiving TTL signals to synchronize with
   various external equipment. Go's garbage collector can be disabled, greatly
   reducing the probability of unpredictable pauses that could corrupt
-  stimulus timing.  Finally, a set of over forty psychology
+  stimulus timing.  Finally, a set of seventy psychology
   experiments implemented in Goxpyriment are provided that promote not
   only learning by humans but also improve the ability of modern
   AI-assisted coding tools to help program experiments. The framework
@@ -89,13 +89,13 @@ more, all found under the **Misc** tab in the navigation bar at the top
 of the page.
 
 
-In addition, if you clone [goxpyriment](https://github.com/chrplr/goxpyriment), you can run `pkgsite` from the root folder to view the source code documentation.
+In addition, if you clone [goxpyriment](https://github.com/chrplr/goxpyriment), you can run `pkgsite` from the root folder to view the source code documentation (install it once with `go install golang.org/x/pkgsite/cmd/pkgsite@latest`). Where `make` is available, `make api-serve` does the same at <http://localhost:6060>.
 
 ---
 
 ## Gallery of ready-to-run experiments
 
-Browse the [gallery](docs/GalleryOfExamples.md) of over fifty example
+Browse the [gallery](docs/GalleryOfExamples.md) of over a hundred example
 experiments and demos ([pre-built binaries](docs/pre-built-examples.md)
 (ready-to-run apps) are available for Windows, macOS, and Linux).
 
