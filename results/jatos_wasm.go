@@ -69,7 +69,7 @@ func jatosEnqueue(fn string, args ...any) {
 
 // jatosAwait blocks until every queued call has settled and returns the first
 // error among them. The calling goroutine parks on a channel that a promise
-// callback fills — the same pattern sdl.WaitAnimationFrame uses for every
+// callback fills — the same pattern apparatus.waitAnimationFrame uses for every
 // frame — so it must not itself be running inside a JS callback.
 func jatosAwait() error {
 	if jatosChain.IsUndefined() {

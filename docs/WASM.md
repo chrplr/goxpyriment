@@ -583,8 +583,8 @@ the SDL event clock, never wall-clock deltas.
 On js, `Screen.Update()` (and therefore `Flip`/`FlipTS`/`Show`)
 presents to the canvas and then parks until the browser's next
 `requestAnimationFrame` tick — the browser's VSYNC equivalent (implemented in
-`apparatus/screen_present_js.go` on top of `sdl.WaitAnimationFrame` in the
-fork). This is required for correctness, not just pacing: canvas updates are
+`apparatus/screen_present_js.go` on top of `waitAnimationFrame` in
+`apparatus/raf_js.go`). This is required for correctness, not just pacing: canvas updates are
 only composited when the page yields, and the desktop busy-wait
 would freeze the tab. A 250 ms fallback tick prevents deadlock in background
 tabs (where browsers throttle RAF) — but run experiments in a **focused,

@@ -78,7 +78,7 @@ Prefer `GamePad` over the low-level `Joystick` (`joystick.go`) for analog input:
 The present path is platform-split (`screen_present_notjs.go` /
 `screen_present_js.go`). On js, `present()` submits to the canvas and then
 parks until the browser's next requestAnimationFrame tick
-(`sdl.WaitAnimationFrame` in the go-sdl3 fork) — required both for pacing
+(`waitAnimationFrame`, `raf_js.go`) — required both for pacing
 (RAF = the browser's VSYNC) and for correctness: canvas updates only
 composite when the page yields, and the desktop busy-wait never
 yields, so its wait is a no-op on js. Measured: 60.00 Hz, SD ≈ 0.12 ms, no

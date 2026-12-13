@@ -23,7 +23,7 @@ func (s *Screen) present() error {
 	if err := s.Renderer.Present(); err != nil {
 		return err
 	}
-	sdl.WaitAnimationFrame()
+	waitAnimationFrame()
 	s.presentNS = sdl.TicksNS()
 	return nil
 }
