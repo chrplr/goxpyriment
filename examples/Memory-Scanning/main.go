@@ -364,11 +364,11 @@ func buildTrainingTrialsExp2() []trialExp2 {
 func waitInterruption(exp *control.Experiment, timeout int) error {
 	start := clock.GetTime()
 	for {
-		key, _, err := exp.HandleEvents()
-		if err != nil {
-			return err
+		state := exp.PollEvents(nil)
+		if state.QuitRequested {
+			return control.EndLoop
 		}
-		if key == control.K_ESCAPE {
+		if state.LastKey == control.K_ESCAPE {
 			return control.EndLoop
 		}
 		if int(clock.GetTime()-start) >= timeout {

@@ -57,7 +57,7 @@ func (j *Joystick) Axis(axis int32) (int16, error) {
 func (j *Joystick) WaitButtonPress() (uint8, error) {
 	for {
 		var event sdl.Event
-		if sdl.WaitEvent(&event) == nil {
+		if WaitEvent(&event) == nil {
 			switch event.Type {
 			case sdl.EVENT_JOYSTICK_BUTTON_DOWN:
 				jbe := event.JoyButtonEvent()

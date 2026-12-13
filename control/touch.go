@@ -32,7 +32,7 @@ func SetTouchpadDefault(mode string) {
 
 // SetResponseKeys shows these keys on the browser's response pad. The
 // keyboard's wait functions do this themselves; call it before an event loop
-// of your own that reads keys through PollEvents or HandleEvents, which the
+// of your own that reads keys through PollEvents, which the
 // pad cannot see into. No effect on the desktop, or when the pad is off.
 func (e *Experiment) SetResponseKeys(keys ...Keycode) {
 	if keys == nil {

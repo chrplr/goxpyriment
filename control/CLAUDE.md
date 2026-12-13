@@ -56,7 +56,6 @@ when called from `Fatal` (the `fatal` field), so those keep exit 2 and 1.
 - `exp.ShowFrames(stim, n)` — holds the stimulus for exactly `n` display frames, returning the first flip's timestamp (the onset). Redraws every frame; that is mandatory, not an optimisation (see `apparatus/CLAUDE.md`, "There is no 'wait for n VSYNCs' call").
 - `exp.FittedTextBox(text)` — the layout behind both: a centered `TextBox` wrapped to `exp.DrawArea()` and rendered at the largest point size (never above `DefaultFontSize`) at which the whole block fits, preferring a size that leaves the author's own line breaks intact. Never wrap a text screen at a fixed fraction of the window: that turns a pixel width into a column count that varies with the display, so hand-wrapped text is re-broken into orphan lines on a narrower screen, and nothing checks the height at all. The fitted font is owned by the experiment and closed by `End()`.
 - `exp.DrawArea()` — the logical drawing space (`Screen.LogicalSize`, else `Screen.Width/Height`). Layout code wants this, not the window size.
-- `exp.HandleEvents()` — Returns `(lastKey, lastMouseButton, error)`. Prefer `PollEvents` for new code.
 
 ## Event log (eventstream.go, eventstream_notjs.go)
 

@@ -116,6 +116,14 @@ it. In the browser that made `ShowAndGetRT` return inter-trial presses with
 negative RTs on most trials. `DrainEvents` loops twice; `drain_test.go`
 reproduces the sentinel on the desktop library.
 
+## Waiting for an event: use apparatus.WaitEvent, never sdl.WaitEvent
+
+`sdl.WaitEvent`/`WaitEventTimeout` never see input in the browser (they block
+the page's only thread, and input arrives only when it yields).
+`WaitEvent`/`WaitEventTimeout` here (`waitevent_js.go`, `waitevent_notjs.go`)
+are SDL's own on the desktop and a poll-and-sleep loop on js. Every library
+wait goes through them; a new one must too.
+
 ## Update always holds to the frame boundary
 
 `SDL_RenderPresent` cannot be trusted to block until the retrace. Under

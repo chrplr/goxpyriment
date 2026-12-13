@@ -229,14 +229,6 @@ func main() {
 		exp.Fatal("%v", err)
 	}
 
-	// Prepare event log header and write it as comments in the data file
-	evLog := exp.CollectEventLog()
-	evLog.SetSubjectID(exp.Subject.String())
-	evLog.SetCSVHeader([]string{"item", "category", "nchar", "key", "rt"})
-	exp.Data.WriteComment("--EVENT LOG")
-	exp.Data.WriteComment(evLog.String())
-	exp.Data.WriteComment("--TRIAL DATA")
-
 	exp.AddDataVariableNames([]string{"item", "category", "nchar", "key", "rt"})
 
 	// 5. Shuffle trials

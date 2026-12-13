@@ -49,7 +49,7 @@ func (g *GamePad) Axis(axis sdl.GamepadAxis) int16 {
 func (g *GamePad) WaitPress() (sdl.GamepadButton, error) {
 	for {
 		var event sdl.Event
-		if sdl.WaitEvent(&event) == nil {
+		if WaitEvent(&event) == nil {
 			if event.Type == sdl.EVENT_GAMEPAD_BUTTON_DOWN {
 				if event.GamepadButtonEvent().Which == g.ID {
 					return sdl.GamepadButton(event.GamepadButtonEvent().Button), nil

@@ -296,8 +296,9 @@ func showStartMsg(exp *control.Experiment, ttl triggers.OutputTTLDevice,
 			return nil
 		default:
 		}
-		key, _, evErr := exp.HandleEvents()
-		if evErr == control.EndLoop {
+		state := exp.PollEvents(nil)
+		key := state.LastKey
+		if state.QuitRequested {
 			*terminate = true
 			_ = ttl.SetLow(ttlLine)
 			return control.EndLoop
@@ -422,8 +423,9 @@ func playOneMovie(exp *control.Experiment, mgr *media.MovieManager, ttl triggers
 			return control.EndLoop
 		}
 
-		key, _, evErr := exp.HandleEvents()
-		if evErr == control.EndLoop {
+		state := exp.PollEvents(nil)
+		key := state.LastKey
+		if state.QuitRequested {
 			*terminate = true
 			return control.EndLoop
 		}

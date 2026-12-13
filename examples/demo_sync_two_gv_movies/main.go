@@ -179,8 +179,9 @@ func main() {
 		default:
 		}
 
-		key, _, evErr := exp.HandleEvents()
-		if evErr == control.EndLoop {
+		state := exp.PollEvents(nil)
+		key := state.LastKey
+		if state.QuitRequested {
 			terminate = true
 			return control.EndLoop
 		}

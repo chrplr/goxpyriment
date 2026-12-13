@@ -52,7 +52,7 @@ func (ti *TextInput) Get(screen *apparatus.Screen, keyboard *apparatus.Keyboard)
 		}
 
 		var event sdl.Event
-		if sdl.WaitEvent(&event) == nil {
+		if apparatus.WaitEvent(&event) == nil {
 			switch event.Type {
 			case sdl.EVENT_QUIT:
 				return "", sdl.EndLoop

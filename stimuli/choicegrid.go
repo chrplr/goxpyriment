@@ -250,7 +250,7 @@ func (cg *ChoiceGrid) Get(screen *apparatus.Screen, kb *apparatus.Keyboard) ([]s
 		// Block until the next SDL event (no busy-spin needed — there is
 		// nothing to animate while waiting for the participant's input).
 		var ev sdl.Event
-		if sdl.WaitEvent(&ev) != nil {
+		if apparatus.WaitEvent(&ev) != nil {
 			continue // SDL error; just try again
 		}
 

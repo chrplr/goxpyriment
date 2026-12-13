@@ -18,8 +18,8 @@ func main() {
 	rds := stimuli.NewRDS([2]int{80, 80}, [2]int{30, 30}, 6, 10, 4)
 
 	err := exp.Run(func() error {
-		if _, _, err := exp.HandleEvents(); err != nil {
-			return err
+		if exp.PollEvents(nil).QuitRequested {
+			return control.EndLoop
 		}
 
 		if err := exp.Screen.Clear(); err != nil {

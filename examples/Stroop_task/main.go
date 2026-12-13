@@ -21,14 +21,6 @@ func main() {
 	exp := control.NewExperimentFromFlags("Stroop Task", control.Black, control.White, 32)
 	defer exp.End()
 
-	// Prepare event log header and write it as comments in the data file.
-	// We will log word, ink color, response, RT, correctness and congruency.
-	evLog := exp.CollectEventLog()
-	evLog.SetSubjectID(exp.Subject.String())
-	evLog.SetCSVHeader([]string{"trial", "word", "ink_color", "response", "rt", "correct", "congruent"})
-	exp.Data.WriteComment("--EVENT LOG")
-	exp.Data.WriteComment(evLog.String())
-	exp.Data.WriteComment("--TRIAL DATA")
 	exp.AddDataVariableNames([]string{"trial", "word", "ink_color", "response", "rt", "correct", "congruent"})
 
 	// Set logical size for consistent centering

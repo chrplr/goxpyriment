@@ -47,8 +47,8 @@ func main() {
 	err := exp.Run(func() error {
 		for {
 			// Handle events (checking if ESC or QUIT is requested)
-			if _, _, err := exp.HandleEvents(); err != nil {
-				return err // returns control.EndLoop if ESC or QUIT
+			if exp.PollEvents(nil).QuitRequested {
+				return control.EndLoop
 			}
 
 			// Render the frame directly on the main thread

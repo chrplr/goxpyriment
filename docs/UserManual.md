@@ -1374,7 +1374,7 @@ func (m *MyStimulus) Present(screen *apparatus.Screen, clear, update bool) error
 
 ### Interactive widgets
 
-Two stimuli present a UI and collect a structured response from the participant in a blocking loop. Neither is timing-critical, so they use `sdl.WaitEvent` rather than VSYNC polling.
+Two stimuli present a UI and collect a structured response from the participant in a blocking loop. Neither is timing-critical, so they wait for events (`apparatus.WaitEvent`) rather than polling every frame.
 
 **`Menu`** — a numbered, keyboard-navigable list:
 

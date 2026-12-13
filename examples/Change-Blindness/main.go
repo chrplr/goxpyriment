@@ -107,11 +107,11 @@ func drawGrid(exp *control.Experiment,
 func pollMs(exp *control.Experiment, durationMs int64) (bool, int64, error) {
 	deadline := clock.GetTime() + durationMs
 	for clock.GetTime() < deadline {
-		key, _, err := exp.HandleEvents()
-		if err != nil {
-			return false, 0, err
+		state := exp.PollEvents(nil)
+		if state.QuitRequested {
+			return false, 0, control.EndLoop
 		}
-		if key == control.K_SPACE {
+		if state.LastKey == control.K_SPACE {
 			return true, clock.GetTime(), nil
 		}
 		clock.Wait(1)

@@ -35,7 +35,6 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/chrplr/goxpyriment/control"
 	"github.com/chrplr/goxpyriment/stimuli"
 )
@@ -138,25 +137,16 @@ func buildStream(seq seqDef, sound stimuli.AudioPlayable) []stimuli.SoundStreamE
 
 // ── Reproduction tap collection ───────────────────────────────────────────────
 
-// collectTaps waits for n SPACE presses and records their absolute timestamps.
-// ESC or window-close returns sdl.EndLoop.
-func collectTaps(n int) ([]time.Time, error) {
-	var taps []time.Time
+// collectTaps waits for n SPACE presses and records the SDL event timestamp of
+// each (ns). ESC or window-close returns control.EndLoop.
+func collectTaps(exp *control.Experiment, n int) ([]uint64, error) {
+	var taps []uint64
 	for len(taps) < n {
-		var event sdl.Event
-		sdl.WaitEvent(&event)
-		switch event.Type {
-		case sdl.EVENT_KEY_DOWN:
-			key := event.KeyboardEvent().Key
-			if key == sdl.K_ESCAPE {
-				return taps, sdl.EndLoop
-			}
-			if key == sdl.K_SPACE {
-				taps = append(taps, time.Now())
-			}
-		case sdl.EVENT_QUIT:
-			return taps, sdl.EndLoop
+		_, ts, err := exp.Keyboard.GetKeyEventTS([]control.Keycode{control.K_SPACE}, -1)
+		if err != nil {
+			return taps, err
 		}
+		taps = append(taps, ts)
 	}
 	return taps, nil
 }
@@ -165,12 +155,12 @@ func collectTaps(n int) ([]time.Time, error) {
 
 // reproductionError computes the sum of absolute differences (ms) between
 // the observed inter-tap intervals and the expected cyclic pattern.
-func reproductionError(taps []time.Time, seq seqDef) int64 {
+func reproductionError(taps []uint64, seq seqDef) int64 {
 	n := len(seq.intervals)
 	var totalErr int64
 	for k := 0; k < len(taps)-1; k++ {
 		expected := int64(seq.intervals[k%n]) * int64(unitMs)
-		observed := taps[k+1].Sub(taps[k]).Milliseconds()
+		observed := int64(taps[k+1]-taps[k]) / 1_000_000
 		diff := observed - expected
 		if diff < 0 {
 			diff = -diff
@@ -197,9 +187,9 @@ func showAndWait(exp *control.Experiment, msg string, key control.Keycode) error
 // enterPressed returns true if any UserEvent is a KEY_DOWN for RETURN/ENTER.
 func enterPressed(events []stimuli.UserEvent) bool {
 	for _, ev := range events {
-		if ev.Event.Type == sdl.EVENT_KEY_DOWN {
+		if ev.Event.Type == control.EVENT_KEY_DOWN {
 			key := ev.Event.KeyboardEvent().Key
-			if key == sdl.K_RETURN || key == sdl.K_KP_ENTER {
+			if key == control.K_RETURN || key == control.K_KP_ENTER {
 				return true
 			}
 		}
@@ -292,7 +282,7 @@ func main() {
 				return control.EndLoop
 			}
 
-			taps, tapErr := collectTaps(nTaps)
+			taps, tapErr := collectTaps(exp, nTaps)
 			if tapErr != nil {
 				break
 			}

@@ -366,11 +366,11 @@ func (r *Retinotopy) Instructions() error {
 	instr.Present(r.Exp.Screen, true, true)
 
 	for {
-		key, btn, err := r.Exp.HandleEvents()
-		if err != nil {
-			return err
+		state := r.Exp.PollEvents(nil)
+		if state.QuitRequested {
+			return control.EndLoop
 		}
-		if key != 0 || btn != 0 {
+		if state.LastKey != 0 || state.LastMouseButton != 0 {
 			break
 		}
 		clock.Wait(10)
@@ -441,10 +441,11 @@ func (r *Retinotopy) Run() error {
 
 		// 7. Handle Inputs (Fixation Task)
 		// Subject should press a key or mouse button when dot color changes.
-		key, btn, err := r.Exp.HandleEvents()
-		if control.IsEndLoop(err) {
+		state := r.Exp.PollEvents(nil)
+		if state.QuitRequested {
 			return control.EndLoop
 		}
+		key, btn := state.LastKey, state.LastMouseButton
 		if key != 0 {
 			r.Exp.Data.Add(
 				r.RunLabel, "keypress", targetTime-startTime, clock.GetTime()-startTime, 0,

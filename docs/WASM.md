@@ -370,12 +370,19 @@ itself is still worth un-stubbing in the fork, but nothing depends on it now.)
   browser the js `NewScreen` opens 1024×768 (or the requested size); on a
   phone or tablet the canvas fills the viewport (see
   [Phones and tablets](#phones-and-tablets)).
-- `Keyboard.GetKeyEventsTS` and `CollectKeyEventsTS` read events with
-  `WaitEvent`/`WaitEventTimeout`, which are still js panic-stubs (below), so
-  they cannot be used in the browser yet. `GetKeyEventTS` and
-  `ShowAndGetRT` can.
+- SDL's own `WaitEvent`/`WaitEventTimeout` never see input in the browser:
+  they block the page's only thread, and the page delivers input only when
+  that thread returns to it (measured: a 2 s `WaitEventTimeout` with a key
+  sent at 300 ms returned after 2 s with no event). The library therefore
+  waits through `apparatus.WaitEvent`/`WaitEventTimeout`, which poll and
+  yield 1 ms at a time in the browser and call SDL directly on the desktop.
+  Since 2026-12-13 `GetKeyEventsTS`, `CollectKeyEventsTS`, `Menu`,
+  `ChoiceGrid`, `TextInput`, the splash screen and the mouse waits work in
+  the browser (checked headless: both keys of a 30 ms-apart pair, three
+  presses in a fixed window, a menu driven by arrows). Code of your own must
+  not call `sdl.WaitEvent` either.
 - Less-common APIs are still stubbed (gamepad/joystick enumeration, audio
-  recording, `WaitEvent`/`WaitEventTimeout`, video playback). They panic with a
+  recording, video playback). They panic with a
   clear console message when hit. (`SetRenderLogicalPresentation` used to be on
   this list; it is implemented in the vendored fork and present in
   `wasm/exported_functions.json`.)

@@ -190,7 +190,7 @@ func (m *Menu) Get(screen *apparatus.Screen, kb *apparatus.Keyboard, initialSel 
 
 		// Block until the next input event.
 		var ev sdl.Event
-		if sdl.WaitEvent(&ev) != nil {
+		if apparatus.WaitEvent(&ev) != nil {
 			continue
 		}
 

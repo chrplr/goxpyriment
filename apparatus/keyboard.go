@@ -44,7 +44,7 @@ func waitSDLKeyEvent(keys []sdl.Keycode, start uint64, timeoutMS int) (sdl.Keyco
 		var hasEvent bool
 
 		if timeoutMS < 0 {
-			if sdl.WaitEvent(&event) == nil {
+			if WaitEvent(&event) == nil {
 				hasEvent = true
 			}
 		} else {
@@ -53,7 +53,7 @@ func waitSDLKeyEvent(keys []sdl.Keycode, start uint64, timeoutMS int) (sdl.Keyco
 			if remaining <= 0 {
 				return 0, 0, nil
 			}
-			if sdl.WaitEventTimeout(&event, int32(remaining)) {
+			if WaitEventTimeout(&event, int32(remaining)) {
 				hasEvent = true
 			} else {
 				if int(sdl.Ticks()-start) >= timeoutMS {
@@ -307,7 +307,7 @@ func (k *Keyboard) GetKeyEventsTS(keys []sdl.Keycode, timeoutMS int) ([]InputEve
 			break
 		}
 		var ev sdl.Event
-		if !sdl.WaitEventTimeout(&ev, int32(remaining)) {
+		if !WaitEventTimeout(&ev, int32(remaining)) {
 			break // window expired with no further events
 		}
 		switch ev.Type {
@@ -371,7 +371,7 @@ func (k *Keyboard) CollectKeyEventsTS(keys []sdl.Keycode, durationMS int) ([]Inp
 			remaining = 0
 		}
 		var ev sdl.Event
-		if !sdl.WaitEventTimeout(&ev, int32(remaining)) {
+		if !WaitEventTimeout(&ev, int32(remaining)) {
 			break // duration elapsed (or durationMS==0 and queue empty)
 		}
 		switch ev.Type {
@@ -438,7 +438,7 @@ func waitSDLKeyUpEvent(key sdl.Keycode, start uint64, timeoutMS int) (uint64, er
 		var hasEvent bool
 
 		if timeoutMS < 0 {
-			if sdl.WaitEvent(&event) == nil {
+			if WaitEvent(&event) == nil {
 				hasEvent = true
 			}
 		} else {
@@ -447,7 +447,7 @@ func waitSDLKeyUpEvent(key sdl.Keycode, start uint64, timeoutMS int) (uint64, er
 			if remaining <= 0 {
 				return 0, nil
 			}
-			if sdl.WaitEventTimeout(&event, int32(remaining)) {
+			if WaitEventTimeout(&event, int32(remaining)) {
 				hasEvent = true
 			} else {
 				if int(sdl.Ticks()-start) >= timeoutMS {

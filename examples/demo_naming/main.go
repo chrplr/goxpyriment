@@ -228,8 +228,8 @@ func recordSilence(exp *control.Experiment) ([]float32, error) {
 	duration := time.Duration(calibDurationMs) * time.Millisecond
 
 	for time.Since(recordingStart) < duration {
-		if _, _, err := exp.HandleEvents(); err != nil {
-			return nil, err
+		if exp.PollEvents(nil).QuitRequested {
+			return nil, control.EndLoop
 		}
 
 		n, rErr := mic.ReadSamples(readBuf)

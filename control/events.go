@@ -252,20 +252,3 @@ func (e *Experiment) PollEvents(handle func(ev sdl.Event) bool) EventState {
 
 	return e.event
 }
-
-// HandleEvents is a convenience wrapper around PollEvents.
-// It processes pending SDL events and returns:
-//   - the first key pressed since the last call (0 if none),
-//   - the first mouse button pressed (0 if none),
-//   - sdl.EndLoop if a quit or ESC key was detected.
-//
-// This mirrors the higher‑level event interface of the original Expyriment.
-func (e *Experiment) HandleEvents() (sdl.Keycode, uint32, error) {
-	state := e.PollEvents(nil)
-	if state.QuitRequested {
-		return 0, 0, sdl.EndLoop
-	}
-	// Note: HandleEvents from logic thread will return the sticky key,
-	// but it won't clear it. Users should prefer Keyboard.Wait() or similar.
-	return state.LastKey, state.LastMouseButton, nil
-}

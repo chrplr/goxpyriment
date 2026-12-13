@@ -135,8 +135,8 @@ func runTrial(exp *control.Experiment, config TrialConfig, points []control.FPoi
 		}
 
 		// Poll for events to allow exiting
-		if _, _, err := exp.HandleEvents(); err != nil {
-			return "", 0, err
+		if exp.PollEvents(nil).QuitRequested {
+			return "", 0, control.EndLoop
 		}
 
 		clock.Wait(10)

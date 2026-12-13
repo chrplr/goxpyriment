@@ -106,15 +106,6 @@ func main() {
 	}
 	defer exp.End()
 
-	// Prepare event log header and write it as comments in the data file.
-	// We log condition, response key, RT, and correctness.
-	evLog := exp.CollectEventLog()
-	evLog.SetSubjectID(exp.Subject.String())
-	evLog.SetCSVHeader([]string{"condition", "response", "rt", "correct"})
-	exp.Data.WriteComment("--EVENT LOG")
-	exp.Data.WriteComment(evLog.String())
-	exp.Data.WriteComment("--TRIAL DATA")
-
 	// Set logical size to ensure consistent centering and coordinates
 	if err := exp.SetLogicalSize(1280, 1024); err != nil {
 		log.Printf("Warning: failed to set logical size: %v", err)

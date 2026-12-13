@@ -32,10 +32,11 @@ func main() {
 		}
 
 		// Handle events
-		key, btn, err := exp.HandleEvents()
-		if err != nil {
-			return err // Likely control.EndLoop for ESC or Quit
+		state := exp.PollEvents(nil)
+		if state.QuitRequested {
+			return control.EndLoop
 		}
+		key, btn := state.LastKey, state.LastMouseButton
 
 		if key == control.K_ESCAPE {
 			return control.EndLoop

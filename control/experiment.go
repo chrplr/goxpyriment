@@ -74,7 +74,7 @@ type EventState struct {
 //
 //	err := exp.Run(func() error {
 //		// draw stimuli using exp.Screen / stimuli package
-//		// collect input via exp.Keyboard / exp.HandleEvents
+//		// collect input via exp.Keyboard / exp.PollEvents
 //		// log responses via exp.Data.Add(...)
 //		// return control.EndLoop to terminate the run loop
 //		return control.EndLoop

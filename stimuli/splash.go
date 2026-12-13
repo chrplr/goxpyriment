@@ -135,11 +135,11 @@ func splashWait(timeoutSec float64) error {
 			if remaining <= 0 {
 				return nil // timed out cleanly
 			}
-			if !sdl.WaitEventTimeout(&ev, int32(remaining.Milliseconds())) {
+			if !apparatus.WaitEventTimeout(&ev, int32(remaining.Milliseconds())) {
 				return nil // timed out cleanly
 			}
 		} else {
-			if sdl.WaitEvent(&ev) != nil {
+			if apparatus.WaitEvent(&ev) != nil {
 				return nil // WaitEvent error — treat as clean exit
 			}
 		}

@@ -66,7 +66,7 @@ func (m *Mouse) WaitPress() (uint32, error) {
 
 	for {
 		var event sdl.Event
-		if sdl.WaitEvent(&event) == nil {
+		if WaitEvent(&event) == nil {
 			if event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
 				return uint32(event.MouseButtonEvent().Button), nil
 			}
@@ -108,7 +108,7 @@ func (m *Mouse) WaitPressRT(timeoutMS int) (uint32, int64, error) {
 	for {
 		var event sdl.Event
 		if timeoutMS < 0 {
-			if sdl.WaitEvent(&event) == nil {
+			if WaitEvent(&event) == nil {
 				if event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
 					return uint32(event.MouseButtonEvent().Button), int64(sdl.Ticks() - start), nil
 				}
@@ -122,7 +122,7 @@ func (m *Mouse) WaitPressRT(timeoutMS int) (uint32, int64, error) {
 			if remaining <= 0 {
 				return 0, 0, nil
 			}
-			if sdl.WaitEventTimeout(&event, int32(remaining)) {
+			if WaitEventTimeout(&event, int32(remaining)) {
 				if event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
 					return uint32(event.MouseButtonEvent().Button), int64(sdl.Ticks() - start), nil
 				}
@@ -167,7 +167,7 @@ func (m *Mouse) GetPressEventTS(timeoutMS int) (uint32, uint64, error) {
 	for {
 		var event sdl.Event
 		if timeoutMS < 0 {
-			if sdl.WaitEvent(&event) == nil {
+			if WaitEvent(&event) == nil {
 				if event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
 					me := event.MouseButtonEvent()
 					return uint32(me.Button), me.Timestamp, nil
@@ -182,7 +182,7 @@ func (m *Mouse) GetPressEventTS(timeoutMS int) (uint32, uint64, error) {
 			if remaining <= 0 {
 				return 0, 0, nil
 			}
-			if sdl.WaitEventTimeout(&event, int32(remaining)) {
+			if WaitEventTimeout(&event, int32(remaining)) {
 				if event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
 					me := event.MouseButtonEvent()
 					return uint32(me.Button), me.Timestamp, nil
@@ -244,7 +244,7 @@ func waitSDLMouseUpEvent(button uint32, start uint64, timeoutMS int) (uint64, er
 		var hasEvent bool
 
 		if timeoutMS < 0 {
-			if sdl.WaitEvent(&event) == nil {
+			if WaitEvent(&event) == nil {
 				hasEvent = true
 			}
 		} else {
@@ -253,7 +253,7 @@ func waitSDLMouseUpEvent(button uint32, start uint64, timeoutMS int) (uint64, er
 			if remaining <= 0 {
 				return 0, nil
 			}
-			if sdl.WaitEventTimeout(&event, int32(remaining)) {
+			if WaitEventTimeout(&event, int32(remaining)) {
 				hasEvent = true
 			} else {
 				if int(sdl.Ticks()-start) >= timeoutMS {
