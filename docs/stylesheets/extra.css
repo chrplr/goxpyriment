@@ -336,7 +336,7 @@
 }
 .gx-gallery table tbody {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); /* room for both buttons on one line */
   gap: 1rem;
 }
 .gx-gallery table tr {
@@ -394,7 +394,7 @@
   color: var(--md-default-fg-color--light);
   font-size: .66rem;
 }
-/* "▶ Run in browser" and "</> Source code": a row of small buttons at the
+/* "▶ Run in browser" and "</> Code": a row of small buttons at the
    card bottom. The page script (overrides/main.html) gathers the links into
    .gx-actions; the card is a flex column, so margin-top:auto pins the row and
    it wraps on a narrow card instead of overlapping. */

@@ -32,6 +32,11 @@
           <span class="gx-card__title">About goxpyriment</span>
           <span class="gx-card__text">What goxpyriment is, documentation overview, support, background, license and citation.</span>
         </a>
+        <a class="gx-card" href="{{ 'GalleryOfExamples/' | url }}">
+          <span class="gx-card__icon">{% include ".icons/material/view-grid-outline.svg" %}</span>
+          <span class="gx-card__title">Gallery of Examples</span>
+          <span class="gx-card__text">Over a hundred example experiments and demos, to run in your browser or download for Windows, macOS and Linux.</span>
+        </a>
         <a class="gx-card" href="{{ 'Installation/' | url }}">
           <span class="gx-card__icon">{% include ".icons/material/download.svg" %}</span>
           <span class="gx-card__title">Install</span>
@@ -61,11 +66,6 @@
           <span class="gx-card__icon">{% include ".icons/material/code-braces.svg" %}</span>
           <span class="gx-card__title">API Reference</span>
           <span class="gx-card__text">Complete function and type reference, organized by package.</span>
-        </a>
-        <a class="gx-card" href="{{ 'GalleryOfExamples/' | url }}">
-          <span class="gx-card__icon">{% include ".icons/material/view-grid-outline.svg" %}</span>
-          <span class="gx-card__title">Gallery of Examples</span>
-          <span class="gx-card__text">Over fifty example experiments and demos, with pre-built binaries for Windows, macOS, and Linux.</span>
         </a>
         <a class="gx-card" href="{{ 'DeployingOnAJatosServer/' | url }}">
           <span class="gx-card__icon">{% include ".icons/material/web.svg" %}</span>
@@ -146,7 +146,7 @@
       var cells = Array.prototype.filter.call(root.querySelectorAll("td"),
         function (td) { return td.textContent.trim() !== ""; });
 
-      // The card's action links ("▶ Run in browser", "</> Source code"),
+      // The card's action links ("▶ Run in browser", "</> Code"),
       // recognised by their leading symbol (cmd/gen-gallery writes them).
       function isAction(n) {
         return n.nodeType === 1 && n.tagName === "A" &&

@@ -159,7 +159,7 @@ const ncols = 3
 
 // compactCell builds one stacked cell: bold directory link, then the
 // description, then an italic reference, then the "Run in browser" (when
-// runnable) and "Source code" links, each piece separated by a blank line so
+// runnable) and "</> Code" links, each piece separated by a blank line so
 // they read as a vertical unit. Empty pieces are omitted.
 func compactCell(dir, urlBase, description, reference string, runnable bool) string {
 	parts := []string{fmt.Sprintf("**[%s](%s/%s)**", dir, urlBase, dir)}
@@ -172,7 +172,7 @@ func compactCell(dir, urlBase, description, reference string, runnable bool) str
 	// The action links end the cell, separated by a space only: the docs site
 	// (overrides/main.html) collects them into a button row by their leading
 	// "▶" or "</>", and anything else between them would join the description.
-	src := fmt.Sprintf("[&lt;/&gt; Source code](%s/%s)", urlBase, dir)
+	src := fmt.Sprintf("[&lt;/&gt; Code](%s/%s)", urlBase, dir)
 	if runnable {
 		parts = append(parts, fmt.Sprintf("[▶ Run in browser](%s%s/) %s", runURLBase, dir, src))
 	} else {
