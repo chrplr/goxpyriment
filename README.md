@@ -33,6 +33,12 @@
   is released under the Apache License 2.0.
 
 
+The framework is described in a short paper:
+[*Goxpyriment: A Go Framework for Behavioral and Cognitive
+Experiments*](https://github.com/chrplr/goxpyriment/blob/main/paper/goxpyriment_paper.pdf).
+
+
+
 Remark: If you are looking for a simple experiment generator - with
 fixed stimulus presentation schedule, check out
 [Gostim2](https://chrplr.github.io/gostim2/) which does not require
@@ -103,10 +109,6 @@ experiments and demos ([pre-built binaries](docs/pre-built-examples.md)
 ---
 
 ## Background
-
-The framework is described in a short paper:
-[*Goxpyriment: A Go Framework for Behavioral and Cognitive
-Experiments*](https://github.com/chrplr/goxpyriment/blob/main/paper/goxpyriment_paper.pdf).
 
 Goxpyriment is written in [Go](https://go.dev) and relies on
 the [SDL3 library](https://libsdl.org) through the [go-sdl3](https://github.com/Zyko0/go-sdl3) bindings.
