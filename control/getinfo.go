@@ -443,9 +443,14 @@ func GetParticipantInfo(title string, fields []InfoField) (map[string]string, er
 		return x, y
 	}
 
+	lastInput := sdl.Ticks() // restarts the caret's blink
 	for {
 		var ev sdl.Event
 		for sdl.PollEvent(&ev) {
+			switch ev.Type {
+			case sdl.EVENT_KEY_DOWN, sdl.EVENT_TEXT_INPUT, sdl.EVENT_MOUSE_BUTTON_DOWN:
+				lastInput = sdl.Ticks()
+			}
 			switch form.event(&ev, toLogical) {
 			case formCancel:
 				return nil, ErrCancelled
@@ -454,7 +459,7 @@ func GetParticipantInfo(title string, fields []InfoField) (map[string]string, er
 				return values, nil
 			}
 		}
-		paint.draw(title, form, fillsOutput)
+		paint.draw(title, form, fillsOutput, caretVisible(sdl.Ticks()-lastInput))
 		sdl.Delay(16)
 	}
 }

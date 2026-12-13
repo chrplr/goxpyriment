@@ -163,3 +163,18 @@ func TestOptionRectsTileTheRow(t *testing.T) {
 		}
 	}
 }
+
+func TestCaretVisible(t *testing.T) {
+	for _, c := range []struct {
+		ms   uint64
+		want bool
+	}{
+		{0, true}, {caretBlinkMS - 1, true}, // solid right after a key press
+		{caretBlinkMS, false}, {2*caretBlinkMS - 1, false},
+		{2 * caretBlinkMS, true},
+	} {
+		if got := caretVisible(c.ms); got != c.want {
+			t.Errorf("caretVisible(%d) = %v, want %v", c.ms, got, c.want)
+		}
+	}
+}

@@ -71,9 +71,19 @@ func (p infoPainter) centered(text string, rect sdl.FRect, color sdl.Color) {
 		color)
 }
 
+// caretBlinkMS is the caret's on (and off) time, as in most text boxes.
+const caretBlinkMS = 530
+
+// caretVisible reports whether the blinking caret is on, msSinceInput after
+// the last key press: solid while typing, blinking once the typing stops.
+func caretVisible(msSinceInput uint64) bool { return (msSinceInput/caretBlinkMS)%2 == 0 }
+
 // draw paints one frame of the dialog and presents it. fillsOutput is false
 // when the dialog is smaller than the output, which then gets a backdrop.
-func (p infoPainter) draw(title string, f *infoForm, fillsOutput bool) {
+// caretOn draws the caret after the text of the focused text field: on a
+// console with no pointer (KMS/DRM), it is how the participant sees where
+// typing goes.
+func (p infoPainter) draw(title string, f *infoForm, fillsOutput, caretOn bool) {
 	r := p.r
 	winH := f.height()
 
@@ -130,6 +140,18 @@ func (p infoPainter) draw(title string, f *infoForm, fillsOutput bool) {
 			display = "…" + display[len(display)-59:]
 		}
 		p.text(display, float32(infoMargin)+6, box.Y+4, dlgColBlack)
+
+		if caretOn && f.focus == fi {
+			x := float32(infoMargin) + 6
+			if display != "" {
+				if tw, _, err := p.font.StringSize(display); err == nil {
+					x += float32(tw) + 1
+				}
+			}
+			caret := sdl.FRect{X: x, Y: box.Y + 5, W: 2, H: infoBoxH - 10}
+			p.setColor(dlgColBlack)
+			r.RenderFillRect(&caret)
+		}
 	}
 
 	// Select fields
