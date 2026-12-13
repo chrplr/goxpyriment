@@ -1,7 +1,7 @@
 ---
 title: Getting Started with goxpyriment
 author: Christophe Pallier <christophe@pallier.org>
-date: 2026-04-06
+date: 2026-12-13
 ---
 
 
@@ -9,7 +9,7 @@ date: 2026-04-06
 
 Welcome! If you are a psychologist or neuroscientist used to building experiments in Python (with **Expyriment** or **PsychoPy**), you are in the right place.
 
-`goxpyriment` is a alternative framework to build experiments using the **Go** programming language, offering significant advantages in timing precision and ease of sharing your work.
+`goxpyriment` is an alternative framework to build experiments using the **Go** programming language, offering significant advantages in timing precision and ease of sharing your work.
 
 This document provides a few examples for you to get acquainted with the framework (if you want to run the examples, you will need goxpyriment installed and a working Go toolchain. See [Installation](Installation.md) for instructions).
 
@@ -23,6 +23,8 @@ A classic sequence: **Fixation Cross** (500 ms) → **Target Circle** → **Wait
 package main
 
 import (
+    "log"
+
     . "github.com/chrplr/goxpyriment/control"
     "github.com/chrplr/goxpyriment/stimuli"
 )
@@ -34,16 +36,23 @@ func main() {
     fixation := stimuli.NewFixCross(20, 3, White)
     target   := stimuli.NewCircle(50, White)
 
-    exp.ShowInstructions("Press SPACE when you see the circle.")
+    // Everything that draws or waits for input goes inside exp.Run,
+    // which also ends the run cleanly when ESC is pressed.
+    err := exp.Run(func() error {
+        exp.ShowInstructions("Press SPACE when you see the circle.")
 
-    exp.ShowTimed(fixation, 500)  // hold fixation for 500 ms
+        exp.ShowTimed(fixation, 500)  // hold fixation for 500 ms
 
-    exp.Show(target)
-    exp.Keyboard.WaitKey(K_SPACE)
+        exp.Show(target)
+        return exp.Keyboard.WaitKey(K_SPACE)
+    })
+    if err != nil && !IsEndLoop(err) {
+        log.Fatal(err)
+    }
 }
 ```
 
-The following example goesa bit furhter: it runs a loops where a white square and a short tone are presented every second.
+The following example goes a bit further: it runs a loop where a white square and a short tone are presented every second.
 
 ```go
 package main
@@ -64,7 +73,7 @@ func main() {
 	sound.PreloadDevice(exp.AudioDevice)    // generates the sound
 
 	instr := stimuli.NewTextBox(
-        "A white rectangle will be displayed periodicallay\n\nPress any key to start\n\n'Esc' to interrupt", 
+        "A white rectangle will be displayed periodically\n\nPress any key to start\n\n'Esc' to interrupt", 
         600, FPoint{}, White)
 
 	exp.AddDataVariableNames([]string{"onset", "duration"})
@@ -270,13 +279,13 @@ All stream functions return `([]UserEvent, []TimingLog, error)` to analyse timin
 
 ---
 
-## Tutorial 4: Hardware-Precision RT with Event Timestamps
+## Tutorial 4: Reaction Times from Event Timestamps
 
 `WaitKeysRT` measures reaction time from the moment the function is called. That works well for a single-stimulus trial, but breaks down when several stimuli appear in sequence and you need RT from a specific onset.
 
 Consider a **masked priming** paradigm: a prime word appears briefly, then a target appears 500 ms later, and you want RT measured from the prime onset — not from when `GetKeyEventTS` was called. With the standard approach you would need to record a timestamp before the prime and do arithmetic afterward. The event-timestamp API handles this directly.
 
-SDL3 stamps every keyboard event with a hardware-interrupt time (`KeyboardEvent.Timestamp`, nanoseconds). `exp.ShowTS(stim)` returns the SDL nanosecond time captured immediately after the VSYNC flip. Because both values are on the same clock, their difference is hardware-precision RT — no arithmetic needed:
+SDL3 stamps every keyboard event with the time it arrived (`KeyboardEvent.Timestamp`, in nanoseconds, at the platform's resolution: 1 ms under Wayland, for instance). `exp.ShowTS(stim)` returns the SDL nanosecond time captured immediately after the VSYNC flip. Because both values are on the same clock, their difference is the RT, however long ago the stimulus was shown:
 
 ```go
 package main
@@ -352,14 +361,15 @@ Key observations:
 
 ## Tutorial 5 — Test AI Coding
 
-1. Take the PDF of a scientific paper about a psychology experiment and ask Gemini or Claude to read it and generate a detailed description (stimuli, design, timings) to give to n ai coder to replicate it. Save the answer in a `description.md` file.
+1. Take the PDF of a scientific paper about a psychology experiment and ask Gemini or Claude to read it and generate a detailed description (stimuli, design, timings) to give to an AI coder to replicate it. Save the answer in a `description.md` file.
 2. Open Gemini or Claude (command-line tool), and ask it to implement the experiment detailed in `description.md`, using the goxpyriment library (provide the path of your local clone of the repository) and taking inspiration from the examples provided in the `examples/` folder.
 
 ---
 
 ## Next Steps
 
-- Browse the `examples/` folder for complete, documented paradigms (Stroop, Simon, Posner, Sperling, QUEST threshold estimation, and more).
+- Browse the `examples/` folder for complete, documented paradigms (Stroop, Simon, Posner, Sperling, QUEST threshold estimation, and more); the [Gallery of Examples](GalleryOfExamples.md) lists them all.
+- To run an experiment in a web browser, including on a phone or tablet, see the [WASM build](WASM.md).
 - Read the [User Manual](UserManual.md) for a deeper explanation of every concept, or the [API Reference](API.md) for complete function signatures.
 - Report bugs and suggestions at <https://github.com/chrplr/goxpyriment/issues>.
 - Happy experimenting!
