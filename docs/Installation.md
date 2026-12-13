@@ -115,6 +115,16 @@ Then:
     This will create a folder `goxpyriment` contain the entire source code, examples and documentation of the framework. 
     In the future, you will be able run the `git pull` command within this folder to update to the latest version.
 
+    > **No Git?** You can still use goxpyriment: Go downloads the libraries it
+    > needs without Git. On the
+    > [repository page](https://github.com/chrplr/goxpyriment), click
+    > **Code → Download ZIP**, then unzip it. The folder is called
+    > `goxpyriment-main` rather than `goxpyriment`; everything else below works
+    > the same. You lose only `git pull`: to update, download a new ZIP. On
+    > Windows without Git you also have no Git Bash to run `./build-all.sh`. Run
+    > a single program instead from the Command Prompt, inside the folder:
+    > `go run ./examples/parity_decision`.
+
 2. Navigate to the `goxpyriment` folder and type the command-line:
 
     ```
