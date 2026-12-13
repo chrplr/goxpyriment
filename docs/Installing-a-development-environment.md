@@ -98,7 +98,7 @@ If you do not already have a favourite editor (Vim or Emacs work great too), ins
    ```bash
    go version
    ```
-   You should see something like `go version go1.26.x windows/amd64`.
+   You should see `go version go1.26.5 windows/amd64` or later (goxpyriment needs Go 1.26.5 or newer).
 
 ### 3. Editor
 
@@ -154,14 +154,14 @@ Install the latest version directly from the official site.
 
 1. **Download** the Linux tarball from [go.dev/dl](https://go.dev/dl/):
    ```bash
-   wget https://go.dev/dl/go1.26.4.linux-amd64.tar.gz
+   wget https://go.dev/dl/go1.26.5.linux-amd64.tar.gz
    ```
    Note: Replace the filename with the latest version shown on the downloads page (and the version for your computer arch (amd vs. arm)).
 
 2. **Extract** to `/usr/local` (this is the standard location):
    ```bash
    sudo rm -rf /usr/local/go
-   sudo tar -C /usr/local -xzf go1.26.4.linux-amd64.tar.gz
+   sudo tar -C /usr/local -xzf go1.26.5.linux-amd64.tar.gz
    ```
 
 3. **Add Go to your PATH.** Append the following lines to `~/.bashrc` (or `~/.zshrc` if you use Zsh):

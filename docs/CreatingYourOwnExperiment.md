@@ -40,7 +40,7 @@ Once that is done, open a terminal and confirm the Go compiler is available:
 go version
 ```
 
-If you see something like `go version go1.25 ...`, you are ready.
+If you see `go version go1.26.5` or later, you are ready (goxpyriment needs Go 1.26.5 or newer).
 
 > **What is a terminal?** A text window where you type commands.
 > On Windows, use **Git Bash** (installed with Git). On macOS use **Terminal**,
