@@ -222,75 +222,46 @@ opens beside the experiment. The binaries are not code-signed, so
 macOS Gatekeeper and Windows SmartScreen show a warning on first
 launch; the documentation gives the one-line workaround for each.
 
-\subsection{The same experiment in a web browser}\label{browser}
+\subsection{Running experiments in a web browser}\label{browser}
 
-The same source code compiles, unchanged, to WebAssembly
-(\texttt{GOOS=js GOARCH=wasm}). SDL3 and its font, image and audio
-companions are compiled by Emscripten once and shipped as a pre-built
-blob in a fork of the \texttt{go-sdl3} bindings, so an experimenter
-needs no Emscripten installation: \texttt{make wasm-NAME} produces a
-directory that any static web server can host. In the browser, the
-whole \texttt{Experiment} API is available: keyboard and mouse
-responses carry event timestamps, audio plays through Web Audio, and
-\texttt{Screen.Update()} parks on the browser's
-\texttt{requestAnimationFrame}, which is the closest thing a browser
-has to VSYNC. Session parameters that the desktop version takes from
-the command line or from the participant-information dialog are read
-from the URL query string (\texttt{?s=3}), and at the end of the
+The same source code, without any modification, compiles to
+WebAssembly (\texttt{GOOS=js GOARCH=wasm}). A single command
+\texttt{make wasm-NAME} produces a directory that any static web
+server can host. Session parameters that the desktop version takes
+from the command line or from the participant-information dialog are
+read from the URL query string (\texttt{?s=3}), and at the end of the
 session the participant's browser downloads a single \texttt{.zip}
-holding the data CSV and the \texttt{-info.txt} companion, byte for
-byte what a native run writes.
+holding the data CSV and the \texttt{-info.txt} companion.
 
-For online data collection, the browser build can also be deployed on a
-JATOS server \parencite{lange2015}, which hosts the study, distributes
+The browser build can also be deployed on a JATOS server \parencite{lange2015}, which hosts the study, distributes
 links to participants and stores their results. \texttt{make jatos-NAME}
 packages an experiment, again without changes to its source, as a
 JATOS study archive (\texttt{.jzip}) that the experimenter imports
-through the JATOS web interface. Parameters appended to the study link
-reach the experiment as they would on the command line, and each call
-to \texttt{exp.Data.Save()} sends the rows recorded so far to the
-server, so that a participant who closes the tab halfway through
-leaves behind every block completed until then. The researcher
-retrieves the same CSV and \texttt{-info.txt} files as from a lab
-session with JATOS's \emph{Export Results}.
+through the JATOS web interface.
 
-The browser build also runs on phones and tablets. On a touch-screen
-device the stimulus occupies the part of the screen set aside for it,
-at the device's full pixel resolution, while the program keeps drawing
-in the coordinates it asked for, which are scaled to fit. The rest of
-the screen becomes a response pad: whenever the program waits for
-keys, one large button appears for each key it accepts---below the
-stimulus in portrait orientation, and on either side of it in
-landscape, so that a two-choice task is answered with both
-thumbs---and a tap reaches the program as the corresponding key
-press. A keyboard experiment therefore runs on a phone without
-modification; the parity task of Listing~\ref{paritycode}, for
-instance, has been run to completion on an Android phone. Paradigms
-built around touch can instead read taps directly, in stimulus
-coordinates and with their timestamps. Whether the pad was used, the
-screen size and orientation, and the browser's delay in handing input
-events to the program are written to the session's
+Lastly, the browser build also runs on phones and tablets. On a
+touch-screen device the stimulus occupies the part of the screen set
+aside for it, at the device's full pixel resolution. The rest of the
+screen becomes a response pad: whenever the program waits for keys,
+one large button appears for each key it accepts---below the stimulus
+in portrait orientation, and on either side of it in landscape, so
+that a two-choice task is answered with both thumbs---and a tap
+reaches the program as the corresponding key press. A keyboard
+experiment therefore runs on a phone without modification. Paradigms
+built around touch can instead read taps directly.  Whether the pad
+was used, the screen size and orientation, and the browser's delay in
+handing input events to the program are written to the session's
 \texttt{-info.txt}, so that touch sessions can be told apart from
 keyboard ones in the data.
 
-Two honest caveats. First, a browser cannot offer the display-stack
-guarantees of the native build: there is no hardware retrace clock,
-no real-time priority, and we have not validated pixel onset with a
-photodiode in a browser. What we did measure is the timestamp
-resolution and the frame loop: SDL and input-event timestamps tick at
-about 5~$\mu$s when the page is served with cross-origin-isolation
-headers (about 100~$\mu$s otherwise), and a 299-frame presentation
-loop in headless Chrome ran at 16.666~ms (SD 0.12~ms) with no dropped
-frame. Paradigms that hinge on sub-millisecond onsets (rapid RSVP,
-subliminal priming) should therefore run natively; choice
-reaction-time, memory and attention tasks are well served. Second,
-some capabilities have no browser counterpart: hardware triggers,
-gamepads, audio recording, video playback and multi-display
-fullscreen, and all assets must be embedded (the browser has no file
-system). Ninety-two of the hundred and four examples satisfy these
-constraints and are published as browser versions; each example's
-README links to its own.
-
+Two caveats are in order. First, a browser cannot offer the
+display-stack guarantees of the native build: there is no hardware
+retrace clock, no real-time priority, ... Paradigms that hinge on
+sub-millisecond onsets (rapid RSVP, subliminal priming) should
+therefore run natively. Second, some capabilities have no browser
+counterpart: hardware triggers, gamepads, audio recording, video
+playback and multi-display fullscreen, and all assets must be embedded
+(the browser has no file system).
 
 \subsection{Programming interface: a simple example}\label{example}
 
@@ -365,11 +336,16 @@ To reduce the likelihood of latencies, goxpyriment provides additional functions
 
 \begin{description}
 \item[Explicit Garbage Collection Control] Go, like Python or
-  JavaScript, has a memory garbage collector. This can introduce
-  unpredictable pauses that corrupt timing. However, unlike Python or
-  Javascript, Go allows the programmer to suspend the garbage
-  collector.  This can be used in \texttt{goxpyriment}'s
-  timing-critical loops to prevent garbage-collection during a trial.
+  JavaScript, uses automatic memory management, and its garbage
+  collector can introduce unpredictable pauses that disturb timing
+  (although in Go, the garbage collector runs concurrently, and
+  stop-the-world pauses are usually well under a millisecond; see
+  \url{https://go.dev/blog/go1.8}).  Unlike JavaScript, Go lets the
+  programmer suspend the collector (\texttt{debug.SetGCPercent(-1)})
+  and trigger collections explicitly at convenient moments. Python
+  offers similar control over its cyclic collector
+  (\texttt{gc.disable()}), though reference counting continues to free
+  objects, which can introduce latencies.
 
 \item[High-Precision Streams] For paradigms with dense, high-speed
   stimulus sequences (e.g., retinotopic stimulation),
