@@ -22,4 +22,4 @@ require (
 	github.com/robroyd/dds v0.0.0-20221227152439-75471f84d293 // indirect
 )
 
-replace github.com/Zyko0/go-sdl3 => github.com/chrplr/go-sdl3-wasm v0.1.6
+replace github.com/Zyko0/go-sdl3 => github.com/chrplr/go-sdl3-wasm v0.1.7

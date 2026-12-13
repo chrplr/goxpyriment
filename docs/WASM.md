@@ -41,7 +41,7 @@ The Go side talks to the Emscripten side through `go-sdl3`'s js bindings
 goxpyriment's `go.mod` pins the fork with a line of the form
 
 ```
-replace github.com/Zyko0/go-sdl3 => github.com/chrplr/go-sdl3-wasm v0.1.6
+replace github.com/Zyko0/go-sdl3 => github.com/chrplr/go-sdl3-wasm v0.1.7
 ```
 
 (the authoritative version is whatever `go.mod` at the repo root says — it is
