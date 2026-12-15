@@ -76,9 +76,8 @@ func TestParseSpecRejects(t *testing.T) {
 		{"not key=value", "dlpio8:pin=1,/dev/ttyUSB0", "is not key=value"},
 		{"bare value on a kind with no port", "ft232h:/dev/x", "is not key=value"},
 		{"repeated key", "dlpio8:pin=1,pin=2", "given twice"},
-		// Nothing to auto-detect for these two.
+		// Nothing to auto-detect for this one.
 		{"megttlbox needs port", "megttlbox:pin=1", "needs port="},
-		{"labjackt4 needs host", "labjackt4:pin=1", "needs host="},
 		{"gpio short pin list", "gpio:pins=17+27", "8 pin numbers"},
 		{"gpio duplicate pin", "gpio:pins=17+17+22+5+6+13+19+26", "repeats line 17"},
 	}

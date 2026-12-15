@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ const (
 	t4RegDIODirection    uint16 = 2850 // 0 = input, 1 = output
 	t4RegDIOAnalogEnable uint16 = 2880 // T4 only: 1 = analog, 0 = digital
 	t4RegDIOInhibit      uint16 = 2900 // 1 = ignore writes to that DIO
+	t4RegSerialNumber    uint16 = 60028
 
 	// t4NumDIO is the width of the DIO bitmask registers (DIO0–DIO22).
 	t4NumDIO     = 23
@@ -37,7 +39,9 @@ const (
 	t4DefaultInputBase  = 12 // DIO12–DIO19 = EIO4–EIO7 + CIO0–CIO3
 )
 
-// LabJackT4 controls a LabJack T4 DAQ device over Modbus TCP.
+// LabJackT4 controls a LabJack T4 DAQ device over Modbus TCP (Ethernet) or,
+// on Linux, over USB ([NewLabJackT4USB]). Both carry the same Modbus TCP
+// frames; only the link differs.
 //
 // Default wiring — the T4 has 16 digital lines, DIO4–DIO19:
 //   - outputs: DIO4–DIO11 = FIO4–FIO7 (screw terminals) + EIO0–EIO3 (DB15)
@@ -59,8 +63,9 @@ const (
 //	box.Pulse(0, 5*time.Millisecond)
 //	mask, rt, _ := box.WaitForInput(ctx)
 type LabJackT4 struct {
-	handler      *modbus.TCPClientHandler
+	handler      *modbus.TCPClientHandler // the TCP link, or only the framing over USB
 	client       modbus.Client
+	link         io.Closer // what Close releases: the TCP handler or the USB transport
 	outputState  byte
 	outputBase   int
 	inputBase    int
@@ -76,7 +81,8 @@ func WithT4PollInterval(d time.Duration) LabJackT4Option {
 	return func(_ *modbus.TCPClientHandler, t *LabJackT4) { t.pollInterval = d }
 }
 
-// WithT4Timeout sets the Modbus TCP request timeout. Default: 1 s.
+// WithT4Timeout sets the Modbus request timeout. Default: 1 s. Over USB a
+// value <= 0 means the default.
 func WithT4Timeout(d time.Duration) LabJackT4Option {
 	return func(h *modbus.TCPClientHandler, _ *LabJackT4) { h.Timeout = d }
 }
@@ -106,7 +112,68 @@ func NewLabJackT4(host string, opts ...LabJackT4Option) (*LabJackT4, error) {
 		host = fmt.Sprintf("%s:502", host)
 	}
 
-	handler := modbus.NewTCPClientHandler(host)
+	t, err := newLabJackT4(host, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := t.handler.Connect(); err != nil {
+		return nil, fmt.Errorf("labjackt4: connect %s: %w", host, err)
+	}
+	t.client = modbus.NewClient(t.handler)
+	t.link = t.handler
+
+	if err := t.configure(); err != nil {
+		t.handler.Close()
+		return nil, err
+	}
+	return t, nil
+}
+
+// NewLabJackT4USB opens a LabJack T4 on USB (Linux only) and configures it as
+// [NewLabJackT4] does. path is the device's usbfs node, /dev/bus/usb/BBB/DDD;
+// empty opens the first T4 that [LabJackT4USBDevices] finds.
+//
+// The T4 speaks the same Modbus TCP frames on its USB bulk endpoints as on
+// port 502, so every option applies. No LabJack driver or library is needed,
+// but the user needs read/write access to the node (LabJack's udev rule, or
+// one of your own for vendor 0cd5), and no other program — LJM, Kipling — may
+// hold the device.
+func NewLabJackT4USB(path string, opts ...LabJackT4Option) (*LabJackT4, error) {
+	if path == "" {
+		paths, err := LabJackT4USBDevices()
+		if err != nil {
+			return nil, fmt.Errorf("labjackt4: %w", err)
+		}
+		if len(paths) == 0 {
+			return nil, fmt.Errorf("labjackt4: no LabJack T4 found on USB")
+		}
+		path = paths[0]
+	}
+
+	// The handler is never connected: over USB it provides only the Modbus TCP
+	// framing (transaction ID, unit ID), and carries the options' timeout.
+	t, err := newLabJackT4("usb:"+path, opts)
+	if err != nil {
+		return nil, err
+	}
+	link, err := openT4USB(path, t.handler.Timeout)
+	if err != nil {
+		return nil, fmt.Errorf("labjackt4: %w", err)
+	}
+	t.client = modbus.NewClient2(t.handler, link)
+	t.link = link
+
+	if err := t.configure(); err != nil {
+		link.Close()
+		return nil, err
+	}
+	return t, nil
+}
+
+// newLabJackT4 applies the defaults and the options and validates the line
+// groups. It does no I/O.
+func newLabJackT4(address string, opts []LabJackT4Option) (*LabJackT4, error) {
+	handler := modbus.NewTCPClientHandler(address)
 	handler.Timeout = t4DefaultTimeout
 	handler.SlaveId = t4DefaultUnitID
 	// Never drop the connection for being idle. goburrow closes it after 60 s
@@ -128,17 +195,17 @@ func NewLabJackT4(host string, opts ...LabJackT4Option) (*LabJackT4, error) {
 	if err := t.checkBases(); err != nil {
 		return nil, err
 	}
-
-	if err := handler.Connect(); err != nil {
-		return nil, fmt.Errorf("labjackt4: connect %s: %w", host, err)
-	}
-	t.client = modbus.NewClient(handler)
-
-	if err := t.configure(); err != nil {
-		handler.Close()
-		return nil, err
-	}
 	return t, nil
+}
+
+// SerialNumber reads the device's serial number (register SERIAL_NUMBER), the
+// number printed on its label. It identifies which T4 a session used.
+func (t *LabJackT4) SerialNumber() (uint32, error) {
+	sn, err := t.readUint32(t4RegSerialNumber)
+	if err != nil {
+		return 0, fmt.Errorf("labjackt4: SerialNumber: %w", err)
+	}
+	return sn, nil
 }
 
 // checkBases validates the output/input DIO groups before any I/O is attempted.
@@ -255,11 +322,11 @@ func (t *LabJackT4) Pulse(line int, dur time.Duration) error {
 // AllLow drives all 8 output lines LOW. Implements [OutputTTLDevice].
 func (t *LabJackT4) AllLow() error { return t.Send(0x00) }
 
-// Close sets all output lines LOW and closes the Modbus TCP connection.
-// Safe to call multiple times.
+// Close sets all output lines LOW and closes the TCP connection or releases
+// the USB device. Safe to call multiple times.
 func (t *LabJackT4) Close() error {
 	_ = t.AllLow()
-	return t.handler.Close()
+	return t.link.Close()
 }
 
 // --- InputTTLDevice ---

@@ -22,7 +22,8 @@
 //
 // Usage:
 //
-//	go run . -host 192.168.1.100              # automatic sequence
+//	go run .                                  # the first T4 on USB (Linux)
+//	go run . -host 192.168.1.100              # automatic sequence, over Ethernet
 //	go run . -host 192.168.1.100 -port 502
 //	go run . -host 192.168.1.100 -hold        # walk outputs, one at a time
 //	go run . -host 192.168.1.100 -set 0xAA    # drive one pattern and hold it
@@ -79,16 +80,13 @@ func parseMask(s string) (byte, error) {
 }
 
 func main() {
-	hostFlag := flag.String("host", "", "LabJack T4 IP address (required, e.g. 192.168.1.100)")
+	hostFlag := flag.String("host", "", "LabJack T4 IP address, e.g. 192.168.1.100; empty or \"usb\" opens the first T4 on USB (Linux)")
 	portFlag := flag.Int("port", 502, "Modbus TCP port")
 	holdFlag := flag.Bool("hold", false, "walk the 8 output lines, holding each HIGH until you press Enter (for multimeter probing)")
 	setFlag := flag.String("set", "", "drive one output bitmask and hold it until Enter/Ctrl-C (e.g. 0xAA, 0b10101010, 170)")
 	watchFlag := flag.Bool("watch", false, "continuously display the input lines until Enter/Ctrl-C")
 	flag.Parse()
 
-	if *hostFlag == "" {
-		log.Fatal("usage: go run . -host <ip> [-hold | -set <mask> | -watch]")
-	}
 	nModes := 0
 	for _, on := range []bool{*holdFlag, *setFlag != "", *watchFlag} {
 		if on {
@@ -112,13 +110,26 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	addr := fmt.Sprintf("%s:%d", *hostFlag, *portFlag)
-	dev, err := triggers.NewLabJackT4(addr)
+	var (
+		dev  *triggers.LabJackT4
+		addr string
+		err  error
+	)
+	if *hostFlag == "" || strings.EqualFold(*hostFlag, "usb") {
+		addr = "USB"
+		dev, err = triggers.NewLabJackT4USB("")
+	} else {
+		addr = fmt.Sprintf("%s:%d", *hostFlag, *portFlag)
+		dev, err = triggers.NewLabJackT4(addr)
+	}
 	if err != nil {
 		log.Fatalf("open LabJackT4: %v", err)
 	}
 	defer dev.Close()
-	fmt.Printf("LabJack T4 at %s opened successfully.\n", addr)
+	if sn, err := dev.SerialNumber(); err == nil {
+		addr += fmt.Sprintf(" (serial %d)", sn)
+	}
+	fmt.Printf("LabJack T4 on %s opened successfully.\n", addr)
 
 	switch {
 	case *holdFlag:

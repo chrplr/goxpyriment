@@ -54,6 +54,18 @@ func TestParseDeviceSpecAutoMeansProbe(t *testing.T) {
 	}
 }
 
+func TestParseDeviceSpecLabJackWithoutHostMeansUSB(t *testing.T) {
+	for _, s := range []string{"labjackt4", "labjackt4:usb", "labjackt4:host=USB"} {
+		spec, err := ParseDeviceSpec(s)
+		if err != nil {
+			t.Fatalf("ParseDeviceSpec(%q): %v", s, err)
+		}
+		if h := spec.Params["host"]; h != "" && !strings.EqualFold(h, "usb") {
+			t.Errorf("ParseDeviceSpec(%q): host = %q, want empty or usb", s, h)
+		}
+	}
+}
+
 func TestParseDeviceSpecAliases(t *testing.T) {
 	for alias, kind := range map[string]string{"parport": "parallel", "megttl:/dev/ttyACM0": "megttlbox"} {
 		spec, err := ParseDeviceSpec(alias)
@@ -76,7 +88,6 @@ func TestParseDeviceSpecRejects(t *testing.T) {
 		{"repeated key", "dlpio8:/dev/a,port=/dev/b", "given twice"},
 		{"megttlbox needs a port", "megttlbox", "needs port="},
 		{"mmbts needs a port", "mmbts:mode=p", "needs port="},
-		{"labjackt4 needs a host", "labjackt4", "needs host="},
 		{"bad mmbts mode", "mmbts:/dev/ttyACM0,mode=x", "mode="},
 		{"pin out of range", "parallel:pin=9", "out of range"},
 		{"short gpio pin list", "gpio:pins=17+27", "8 pin numbers"},

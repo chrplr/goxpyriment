@@ -45,7 +45,8 @@ subtracted in analysis — the library never adjusts a timestamp. See
 - **First bare value:** the value right after the colon is the kind's address:
   the port, the host for labjackt4, the chip for gpio.
 - **Auto-detection:** `dlpio8`, `dlpio20` and `parallel` auto-detect when no
-  port is given or the port is `auto`.
+  port is given or the port is `auto`; `labjackt4` with no host (or host
+  `usb`) opens the first T4 on USB (Linux).
 - **Kinds:** dlpio8, dlpio20, megttlbox, mmbts, parallel, gpio, ft232h,
   labjackt4 and null. `parport` and `megttl` are accepted as aliases.
 - **`pin=N`** (1-8) is accepted and validated, but `Open` ignores it: a device is
@@ -74,7 +75,7 @@ Wiring, protocol, timing measurements and quirks for each device are in
 | NEUROSPEC MMBT-S | `notes/mmbts.md` | `mmbts.go` |
 | Adafruit FT232H (Linux) | `notes/ft232h.md` | `ft232h*.go` |
 | Linux GPIO (Raspberry Pi, SBCs) | `notes/linuxgpio.md` | `linuxgpio*.go` |
-| LabJack T4 (Modbus TCP) | `notes/labjackt4.md` | `labjackt4.go` |
+| LabJack T4 (Modbus TCP or USB) | `notes/labjackt4.md` | `labjackt4.go`, `labjackt4_usb_*.go` |
 | Parallel port (Linux LPT) | `notes/parallel.md` | `parallel*.go` |
 | Generic serial UART | `notes/serial.md` | `serial.go` |
 | EGI NetStation (ECI over TCP) | `notes/netstation.md` | `netstation.go` |

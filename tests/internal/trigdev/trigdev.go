@@ -242,10 +242,14 @@ func Open(spec Spec) (Opened, error) {
 		term := T4TerminalName(dio)
 		o.Label = fmt.Sprintf("labjackt4:%s", term)
 		o.Desc = fmt.Sprintf("labjackt4 host=%s pin=%d dio=%d terminal=%s", where, pin, dio, term)
+		link := "every write crosses the network — expect more latency and jitter than a local port"
+		if strings.HasPrefix(where, "usb ") {
+			link = "every write is a Modbus request and reply over USB (usbfs bulk transfers)"
+		}
 		o.Notes = []string{
 			fmt.Sprintf("probe %s (DIO%d) on the T4 at %s; ground is any GND terminal", term, dio, where),
 			"3.3 V logic, NOT 5 V — check that the instrument's threshold is below 3.3 V",
-			"every write crosses the network — expect more latency and jitter than a local port",
+			link,
 		}
 	case "null":
 		// Opens nothing, so the program around this package — the schedule,

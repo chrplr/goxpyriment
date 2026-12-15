@@ -313,12 +313,12 @@ these tests (TTL→photodiode, scan-out, AV sync) stands as recorded.
 | `-vrr-max-ms` | 20 | Longest duration the `vrr` sweep targets, in 1 ms steps |
 | `-vrr-reps` | 5 | Repetitions per duration step (`vrr`) |
 | `-warmup` | 10 | Leading cycles discarded from statistics |
-| `-trigger-device` | `dlpio8` | TTL output: `dlpio8` (USB serial) \| `parallel` (LPT via ppdev) \| `gpio` (Linux GPIO chip) \| `ft232h` (Adafruit FT232H) \| `labjackt4` (LabJack T4 over Modbus TCP) |
+| `-trigger-device` | `dlpio8` | TTL output: `dlpio8` (USB serial) \| `parallel` (LPT via ppdev) \| `gpio` (Linux GPIO chip) \| `ft232h` (Adafruit FT232H) \| `labjackt4` (LabJack T4 over Modbus TCP or USB) |
 | `-port` | auto | Serial port for the DLP-IO8-G (`-trigger-device dlpio8`) |
 | `-parallel-port` | auto | LPT device, e.g. `/dev/parport0` (`-trigger-device parallel`) |
 | `-gpio-chip` | `/dev/gpiochip0` | GPIO chip device (`-trigger-device gpio`) |
 | `-gpio-pins` | `17,27,22,5,6,13,19,26` | The 8 GPIO output lines, chip-relative — BCM numbers on a Pi (`-trigger-device gpio`) |
-| `-labjack-host` | — | T4 address, e.g. `192.168.1.100` — **required**, there is nothing to auto-detect (`-trigger-device labjackt4`) |
+| `-labjack-host` | USB | T4 address, e.g. `192.168.1.100`; empty opens the first T4 on USB (Linux) (`-trigger-device labjackt4`) |
 | `-trigger-pin` | 1 | Output pin (1–8) — see the note below on what it names |
 | `-trigger-ms` | 5 | Trigger pulse duration, ms |
 | `-d` | -1 | Display index (-1 = primary) |
@@ -391,7 +391,7 @@ rather than as a constant offset that would cancel.
 | `parallel` | `ioctl` on ppdev | 5 V | The machine still has an LPT port — the lowest-latency option on a desktop |
 | `gpio` | `ioctl` on a GPIO chip | **3.3 V** | Raspberry Pi, Rock Pi, or any SBC with a GPIO header |
 | `ft232h` | USB bulk transfer (MPSSE, via usbfs) | **3.3 V** | An Adafruit FT232H breakout is what is wired up; no LPT port and not an SBC |
-| `labjackt4` | Modbus TCP over the network | **3.3 V** | A T4 is the lab's DAQ. The longest path of the five — the write crosses an Ethernet round trip |
+| `labjackt4` | Modbus TCP, over the network or USB (usbfs, Linux) | **3.3 V** | A T4 is the lab's DAQ. The longest path of the five — every write waits for the T4's Modbus reply |
 
 The ordering of that table is roughly the ordering of expected flip→TTL latency
 and jitter, and two of the five have now been measured against each other on one

@@ -1529,9 +1529,9 @@ Output-only and input-only configurations are both valid — omit `WithGPIOOutpu
 - Linux kernel ≥ 5.10
 - User in the `gpio` group: `sudo usermod -aG gpio $USER`
 
-### LabJackT4 (Modbus TCP)
+### LabJackT4 (Modbus TCP or USB)
 
-Implements both `OutputTTLDevice` and `InputTTLDevice`. Pure-Go Modbus TCP driver — no LabJack SDK or system library required.
+Implements both `OutputTTLDevice` and `InputTTLDevice`. Pure-Go Modbus driver — no LabJack SDK or system library required. Over Ethernet use `NewLabJackT4(host)`; on Linux, over USB, use `NewLabJackT4USB(path)` (`""` opens the first T4 found; `LabJackT4USBDevices()` lists them). USB needs read/write access to the device's `/dev/bus/usb/BBB/DDD` node and no other program (LJM, Kipling) holding it. Both take the same options. `SerialNumber()` reads the number on the device's label.
 
 **Wiring:** the T4's digital lines are DIO4–DIO19. Output lines 0–7 → DIO4–DIO11 (FIO4–FIO7 screw terminals + EIO0–EIO3 on the DB15); input lines 0–7 → DIO12–DIO19 (EIO4–EIO7 + CIO0–CIO3). DIO0–DIO3 are the T4's dedicated analog inputs AIN0–AIN3 and cannot be used as digital lines. DIO4–DIO11 are *flexible I/O* that power up as analog inputs; `NewLabJackT4` switches them to digital mode (`DIO_ANALOG_ENABLE`) before setting directions.
 
@@ -1586,7 +1586,7 @@ triggers.DeviceKinds                                          // dlpio8 dlpio20 
 ```
 
 Syntax: `KIND[:PORT][,key=value,...]` — `megttlbox:/dev/ttyACM0`, `dlpio8` (auto-detect),
-`mmbts:/dev/ttyACM0,mode=s`, `labjackt4:192.168.1.100`, `gpio:pins=17+27+22+5+6+13+19+26`.
+`mmbts:/dev/ttyACM0,mode=s`, `labjackt4:192.168.1.100`, `labjackt4` (first T4 on USB), `gpio:pins=17+27+22+5+6+13+19+26`.
 An open failure is an error, never a silent null device. This is what the `-ttl` flag of
 `control.MarkerFlags` uses.
 

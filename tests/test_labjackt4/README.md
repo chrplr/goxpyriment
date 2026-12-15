@@ -1,17 +1,22 @@
 # test_labjackt4
 
 Interactive smoke-test for the LabJack T4 driver (`triggers/labjackt4.go`).
-Works with any LabJack T4 reachable over Modbus TCP (USB or Ethernet connection).
+Works with a LabJack T4 on USB (Linux) or reachable over Modbus TCP (Ethernet).
 
 ## Prerequisites
 
-The LabJack T4 must be reachable at its IP address on port 502.  
-No special permissions or kernel modules are required.
+- **USB (Linux):** read/write access to the T4's `/dev/bus/usb/BBB/DDD` node
+  (LabJack's udev rule, or one of your own for vendor `0cd5`), and no other
+  program (LJM, Kipling) holding the device. No LabJack software is needed.
+- **Ethernet:** the T4 must be reachable at its IP address on port 502.
 
 ## Usage
 
 ```bash
-# Basic (default port 502):
+# The first T4 on USB (Linux):
+go run .
+
+# Over Ethernet (default port 502):
 go run . -host 192.168.1.100
 
 # Custom port:
@@ -22,7 +27,7 @@ go run . -host 192.168.1.100 -port 502
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `-host` | *(required)* | LabJack T4 IP address |
+| `-host` | USB | LabJack T4 IP address; empty or `usb` opens the first T4 on USB (Linux) |
 | `-port` | `502` | Modbus TCP port |
 | `-hold` | off | Walk the 8 output lines, holding each HIGH until you press Enter |
 | `-set <mask>` | off | Drive one output bitmask and hold it until Enter/Ctrl-C |

@@ -16,7 +16,7 @@
 //   - [MMBTS]               — NEUROSPEC MMBT-S interface box over USB-CDC serial (output only)
 //   - [FT232HTrigger]       — Adafruit FT232H via MPSSE GPIO, Linux only (output + input)
 //   - [LinuxGPIOTrigger]    — Linux GPIO char device (RPi, Rock Pi, …), Linux only (output + input)
-//   - [LabJackT4]           — LabJack T4 via Modbus TCP, cross-platform (output + input)
+//   - [LabJackT4]           — LabJack T4 via Modbus TCP, cross-platform, or USB on Linux (output + input)
 //   - [ParallelPort]        — LPT parallel port, Linux only (output only)
 //   - [NullOutputTTLDevice] — silent no-op output (safe default when no device present)
 //   - [NullInputTTLDevice]  — silent no-op input

@@ -27,7 +27,8 @@ const DeviceSpecUsage = `Device spec: KIND[:PORT][,key=value,...]
   parallel  [port]  parallel port; the first accessible one when omitted
   gpio      [chip]  Linux GPIO character device, [,pins=17+27+22+5+6+13+19+26]
   ft232h            Adafruit FT232H (Linux)
-  labjackt4 host    LabJack T4 over Modbus TCP, e.g. labjackt4:192.168.1.100
+  labjackt4 [host]  LabJack T4 over Modbus TCP, e.g. labjackt4:192.168.1.100;
+                    over USB (Linux) when the host is omitted or "usb"
   null              no hardware: writes go nowhere (for testing a program)
 
 The value right after the colon is the device's port (its host for labjackt4,
@@ -134,8 +135,8 @@ func ParseDeviceSpec(s string) (DeviceSpec, error) {
 		spec.Params[key] = value
 	}
 
-	// Required parameters. Auto-detection exists for the DLP boxes and the
-	// parallel port; the others have nothing to probe for — the MMBT-S never
+	// Required parameters. Auto-detection exists for the DLP boxes, the
+	// parallel port and a USB LabJack T4; the others have nothing to probe for — the MMBT-S never
 	// replies on its serial line, so it cannot even be recognised once opened.
 	switch kind {
 	case "megttlbox":
@@ -148,10 +149,6 @@ func ParseDeviceSpec(s string) (DeviceSpec, error) {
 		}
 		if _, err := ParseMMBTSMode(spec.Params["mode"]); err != nil {
 			return DeviceSpec{}, fmt.Errorf("device %q: %w", raw, err)
-		}
-	case "labjackt4":
-		if spec.Params["host"] == "" {
-			return DeviceSpec{}, fmt.Errorf("device %q: labjackt4 needs host=, e.g. labjackt4:192.168.1.100", raw)
 		}
 	case "gpio":
 		if pins, ok := spec.Params["pins"]; ok {
@@ -298,15 +295,7 @@ func OpenDeviceSpec(spec DeviceSpec) (OpenedDevice, error) {
 			o.Device = dev
 		}
 	case "labjackt4":
-		o.Where = spec.Params["host"]
-		// The output group is left at the driver's default, DIO4-DIO11: the
-		// T4's DIO0-DIO3 are analog inputs and cannot be driven.
-		var dev *LabJackT4
-		if dev, err = NewLabJackT4(o.Where); err != nil {
-			err = fmt.Errorf("LabJack T4 at %s: %w (the T4 must be reachable on Modbus TCP port 502)", o.Where, err)
-		} else {
-			o.Device = dev
-		}
+		o.Device, o.Where, o.Note, err = openLabJackT4Spec(spec.Params["host"])
 	case "null":
 		o.Device = NullOutputTTLDevice{}
 	default:
@@ -316,6 +305,41 @@ func OpenDeviceSpec(spec DeviceSpec) (OpenedDevice, error) {
 		return OpenedDevice{}, err
 	}
 	return o, nil
+}
+
+// openLabJackT4Spec opens a T4 by TCP at host, or on USB when host is empty
+// or "usb". The output group is left at the driver's default, DIO4-DIO11: the
+// T4's DIO0-DIO3 are analog inputs and cannot be driven.
+func openLabJackT4Spec(host string) (OutputTTLDevice, string, string, error) {
+	if host != "" && !strings.EqualFold(host, "usb") {
+		dev, err := NewLabJackT4(host)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("LabJack T4 at %s: %w (the T4 must be reachable on Modbus TCP port 502)", host, err)
+		}
+		return dev, host, "", nil
+	}
+	paths, err := LabJackT4USBDevices()
+	if err != nil {
+		return nil, "", "", fmt.Errorf("LabJack T4 on USB: %w", err)
+	}
+	if len(paths) == 0 {
+		return nil, "", "", fmt.Errorf("no LabJack T4 found on USB; connect one, or name its host with labjackt4:192.168.1.100")
+	}
+	dev, err := NewLabJackT4USB(paths[0])
+	if err != nil {
+		return nil, "", "", fmt.Errorf("LabJack T4 on USB: %w", err)
+	}
+	where := "usb " + paths[0]
+	// The serial number is what tells two T4s apart afterwards: the usbfs
+	// path changes with every replug.
+	if sn, err := dev.SerialNumber(); err == nil {
+		where += fmt.Sprintf(" (serial %d)", sn)
+	}
+	note := ""
+	if len(paths) > 1 {
+		note = fmt.Sprintf("%d LabJack T4s on USB %v, using the first", len(paths), paths)
+	}
+	return dev, where, note, nil
 }
 
 func openDLPIO8Spec(port string) (OutputTTLDevice, string, error) {

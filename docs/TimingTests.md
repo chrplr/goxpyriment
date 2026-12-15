@@ -324,7 +324,7 @@ before choosing a value; smaller is emphatically not better.
 
 **Choosing a TTL output device.** `-trigger-device` selects among `dlpio8`
 (USB serial, 5 V), `parallel` (ppdev `ioctl`, 5 V), `gpio` (GPIO chip `ioctl`,
-3.3 V), `ft232h` (USB bulk, 3.3 V) and `labjackt4` (Modbus TCP, 3.3 V). They are
+3.3 V), `ft232h` (USB bulk, 3.3 V) and `labjackt4` (Modbus over TCP or USB, 3.3 V). They are
 not interchangeable — the trigger fires immediately after the flip returns, so
 whatever the write costs lands in the trial-to-trial *spread* of the
 flip-to-edge interval. The full table, the per-device meaning of `-trigger-pin`,

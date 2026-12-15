@@ -44,8 +44,8 @@
 //	-trigger-device   TTL output device: dlpio8 | parallel | gpio | ft232h |
 //	                  labjackt4 (default "dlpio8")
 //	-port string      Serial port for DLP-IO8-G (default: auto-detect)
-//	-labjack-host     LabJack T4 address, e.g. 192.168.1.100 (required for
-//	                  -trigger-device labjackt4; there is nothing to auto-detect)
+//	-labjack-host     LabJack T4 address, e.g. 192.168.1.100; empty opens the
+//	                  first T4 on USB (Linux) (-trigger-device labjackt4)
 //	-trigger-pin int  Output pin, 1-8, on whichever device was selected (default 1)
 //	-trigger-ms int   Trigger pulse duration in ms (default 5)
 //	-cycles int       Number of cycles (default 120)
@@ -117,9 +117,9 @@ import (
 
 var (
 	fTest         = flag.String("test", "av", "Sub-test: av | vrr | rt | check | display | latency")
-	fTrigDevice   = flag.String("trigger-device", "dlpio8", "TTL output device: dlpio8 (USB serial) | parallel (LPT port via ppdev) |\n\tgpio (Linux GPIO character device) | ft232h (Adafruit FT232H over USB) |\n\tlabjackt4 (LabJack T4 over Modbus TCP).\n\tThey are not interchangeable: parallel and gpio write through a local ioctl,\n\tdlpio8 and ft232h cross a USB link, and labjackt4 crosses the network — each\n\tstep adds latency and jitter between the flip and the TTL edge. Prefer\n\tparallel on a desktop with an LPT port, gpio on a single-board computer\n\t(Raspberry Pi, Rock Pi, …). Recorded as 'trigger' in the results header.")
+	fTrigDevice   = flag.String("trigger-device", "dlpio8", "TTL output device: dlpio8 (USB serial) | parallel (LPT port via ppdev) |\n\tgpio (Linux GPIO character device) | ft232h (Adafruit FT232H over USB) |\n\tlabjackt4 (LabJack T4 over Modbus TCP or USB).\n\tThey are not interchangeable: parallel and gpio write through a local ioctl,\n\tdlpio8 and ft232h cross a USB link, and labjackt4 crosses the network or USB — each\n\tstep adds latency and jitter between the flip and the TTL edge. Prefer\n\tparallel on a desktop with an LPT port, gpio on a single-board computer\n\t(Raspberry Pi, Rock Pi, …). Recorded as 'trigger' in the results header.")
 	fPort         = flag.String("port", "", "Serial port for DLP-IO8-G (empty = auto-detect) [trigger-device=dlpio8]")
-	fLJHost       = flag.String("labjack-host", "", "LabJack T4 address, e.g. 192.168.1.100 or 192.168.1.100:502 (required)\n\t[trigger-device=labjackt4]. -trigger-pin selects the line: pin 1 is DIO4 =\n\tscrew terminal FIO4, pin 8 is DIO11 = EIO3 on the DB15.")
+	fLJHost       = flag.String("labjack-host", "", "LabJack T4 address, e.g. 192.168.1.100 or 192.168.1.100:502; empty opens\n\tthe first T4 on USB (Linux) [trigger-device=labjackt4]. -trigger-pin selects the line: pin 1 is DIO4 =\n\tscrew terminal FIO4, pin 8 is DIO11 = EIO3 on the DB15.")
 	fParPort      = flag.String("parallel-port", "", "Parallel port device, e.g. /dev/parport0 (empty = first accessible one)\n\t[trigger-device=parallel]. -trigger-pin selects the data line: pin 1 is D0,\n\twhich is DB25 pin 2.")
 	fGPIOChip     = flag.String("gpio-chip", "/dev/gpiochip0", "GPIO chip device path [trigger-device=gpio]")
 	fGPIOPins     = flag.String("gpio-pins", "17,27,22,5,6,13,19,26", "The 8 GPIO output pins, comma-separated, chip-relative (BCM numbering on a\n\tRaspberry Pi) [trigger-device=gpio]. -trigger-pin selects among them: pin 1 is\n\tthe first in this list.")
@@ -494,24 +494,33 @@ func setupLabJackT4() (triggers.OutputTTLDevice, string) {
 	// DIO0–DIO3 are the analog inputs AIN0–AIN3 and cannot be driven, and moving
 	// the base up would collide with the input group at DIO12. So there is
 	// nothing to configure here beyond the address.
-	dev, err := triggers.NewLabJackT4(*fLJHost)
+	where := *fLJHost
+	var (
+		dev *triggers.LabJackT4
+		err error
+	)
+	if where == "" || strings.EqualFold(where, "usb") {
+		where = "usb"
+		dev, err = triggers.NewLabJackT4USB("")
+	} else {
+		dev, err = triggers.NewLabJackT4(where)
+	}
 	if err != nil {
-		log.Printf("warning: LabJack T4 at %s: %v — triggers disabled", *fLJHost, err)
-		log.Printf("         (the T4 must be reachable on Modbus TCP port 502; check with")
-		log.Printf("          go run ./tests/test_labjackt4 -host %s -hold)", *fLJHost)
+		log.Printf("warning: LabJack T4 at %s: %v — triggers disabled", where, err)
+		log.Printf("         (check with go run ./tests/test_labjackt4 -host %s -hold)", where)
 		return triggers.NullOutputTTLDevice{}, ""
 	}
 
 	dio := t4OutputBase + triggerLine()
-	fmt.Printf("LabJack T4 at %s opened, outputs DIO4–DIO11 (FIO4–FIO7 + EIO0–EIO3)\n", *fLJHost)
+	fmt.Printf("LabJack T4 at %s opened, outputs DIO4–DIO11 (FIO4–FIO7 + EIO0–EIO3)\n", where)
 	fmt.Printf("  trigger pin %d = DIO%d = %s, pulse %d ms\n",
 		*fTriggerPin, dio, t4TerminalName(dio), *fTriggerMs)
-	fmt.Printf("  NOTE: these lines swing 0–3.3 V, not 5 V, and every write crosses the\n")
-	fmt.Printf("        network — expect more flip→TTL latency and jitter than from a\n")
-	fmt.Printf("        parallel port or a GPIO chip. Read the TTL channel of the\n")
+	fmt.Printf("  NOTE: these lines swing 0–3.3 V, not 5 V, and every write is a Modbus\n")
+	fmt.Printf("        round trip (network or USB) — expect more flip→TTL latency and\n")
+	fmt.Printf("        jitter than from a parallel port or a GPIO chip. Read the TTL channel of the\n")
 	fmt.Printf("        recording, not the console, for the figure that matters.\n")
 	return dev, fmt.Sprintf("labjackt4 host=%s pin=%d dio=%d terminal=%s",
-		*fLJHost, *fTriggerPin, dio, t4TerminalName(dio))
+		where, *fTriggerPin, dio, t4TerminalName(dio))
 }
 
 // t4OutputBase is the DIO number of the T4 output line 0 — the driver's default
