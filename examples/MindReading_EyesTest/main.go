@@ -335,7 +335,7 @@ func main() {
 				score++
 			}
 		}
-		if err := exp.ShowInstructions(fmt.Sprintf("Thank you.\n\nYour score: %d / %d\n\nPress SPACE to quit.", score, total)); err != nil {
+		if err := exp.ShowInstructions(fmt.Sprintf("Thank you.\n\nYour score: %d / %d\n\nOriginal research from https://www.autismresearchcentre.com/research/tests/\n\nPress SPACE to quit.", score, total)); err != nil {
 			return err
 		}
 		return control.EndLoop
